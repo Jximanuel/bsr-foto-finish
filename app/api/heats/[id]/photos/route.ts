@@ -4,6 +4,7 @@ import { handler, HttpError, isId, requireSession } from "@/lib/api";
 import { addLog, all, create, get } from "@/lib/store";
 import { emit } from "@/lib/bus";
 import { refreshHeatPhotos, savePhotoFile } from "@/lib/photos";
+import { shrinkPhoto } from "@/lib/shrink";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -31,16 +32,21 @@ export const POST = handler(async (req: Request, { params }: Ctx) => {
   const dup = get("photos", photoId);
   if (dup) return NextResponse.json({ photo: dup, duplicate: true });
 
-  const filename = `${heat.eventNo}-${heat.heatNo}-${Date.now()}-${randomUUID().slice(0, 8)}.${ext}`;
-  await savePhotoFile(filename, Buffer.from(await file.arrayBuffer()), file.type);
+  // Selalu dikecilkan lagi di server (laptop/browser lain tidak mengompres seperti HP).
+  const original = Buffer.from(await file.arrayBuffer());
+  const small = await shrinkPhoto(original);
+  const data = small?.data ?? original;
+  const finalExt = small ? "jpg" : ext;
+  const filename = `${heat.eventNo}-${heat.heatNo}-${Date.now()}-${randomUUID().slice(0, 8)}.${finalExt}`;
+  await savePhotoFile(filename, data, small ? "image/jpeg" : file.type);
 
   const photo = {
     heatId: id,
     url: `/api/files/${filename}`,
     filename,
-    width: Number(form.get("width")) || null,
-    height: Number(form.get("height")) || null,
-    size: file.size,
+    width: small?.width ?? (Number(form.get("width")) || null),
+    height: small?.height ?? (Number(form.get("height")) || null),
+    size: data.length,
     clientId,
     uploadedBy: s.name,
     uploadedAt: new Date().toISOString(),
