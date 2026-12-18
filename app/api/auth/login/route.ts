@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { COOKIE, signSession } from "@/lib/auth";
-import { namesFor } from "@/lib/staff";
-import { fresh } from "@/lib/store";
+import { cleanName, staffKey } from "@/lib/staff";
+import { addLog, all, create, fresh } from "@/lib/store";
 import { rpc } from "@/lib/supa";
 
 const WINDOW_MS = 10 * 60_000;
@@ -20,9 +20,12 @@ async function failGate(ip: string, failed: boolean): Promise<boolean> {
 export async function POST(req: Request) {
   const { role, name, pin } = (await req.json().catch(() => ({}))) as { role?: string; name?: string; pin?: string };
   await fresh().catch(() => {});
-  const names = role === "wasit" || role === "admin" ? namesFor(role) : null;
-  if (!names || !name || !names.includes(name)) {
-    return NextResponse.json({ error: "Pilih peran dan nama" }, { status: 400 });
+  if (role !== "wasit" && role !== "admin") {
+    return NextResponse.json({ error: "Pilih peran: wasit atau admin" }, { status: 400 });
+  }
+  const typed = cleanName(name);
+  if (!typed) {
+    return NextResponse.json({ error: "Isi nama Anda (2–40 huruf) sebagai penanda" }, { status: 400 });
   }
   const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
   if (!(await failGate(ip, false))) {
@@ -34,8 +37,15 @@ export async function POST(req: Request) {
     await new Promise((r) => setTimeout(r, 600));
     return NextResponse.json({ error: "PIN salah" }, { status: 401 });
   }
-  const token = await signSession({ role: role as "wasit" | "admin", name });
-  const res = NextResponse.json({ ok: true, role, name });
+  // Pakai ejaan yang sudah tercatat bila sama (tanpa beda huruf besar/kecil); nama baru otomatis masuk daftar Petugas
+  const known = all("staff").find((x) => x.role === role && x.name.toLowerCase() === typed.toLowerCase());
+  const who = known?.name ?? typed;
+  try {
+    if (!known) await create("staff", staffKey(role, who), { name: who, role, createdBy: "login", createdAt: new Date().toISOString() });
+    await addLog("_petugas", who, "login", `Masuk sebagai ${role}`);
+  } catch {}
+  const token = await signSession({ role, name: who });
+  const res = NextResponse.json({ ok: true, role, name: who });
   res.cookies.set(COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",

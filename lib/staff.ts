@@ -11,6 +11,14 @@ export function namesFor(role: Role): string[] {
   return role === "wasit" ? WASIT_NAMES : ADMIN_NAMES;
 }
 
+/** Nama yang sudah tercatat (tanpa nama bawaan) — untuk saran di halaman login. */
+export function registeredNames(role: Role): string[] {
+  return all("staff")
+    .filter((s) => s.role === role)
+    .map((s) => s.name)
+    .sort((a, b) => a.localeCompare(b, "id"));
+}
+
 export const staffKey = (role: Role, name: string) =>
   `s-${role}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "x"}`;
 

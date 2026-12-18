@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ADMIN_NAMES, WASIT_NAMES, type Role } from "@/lib/constants";
+import type { Role } from "@/lib/constants";
 import { api } from "@/lib/client/fetcher";
 import { Spinner } from "@/components/ui";
 import { BrandMark } from "@/components/Brand";
@@ -28,24 +28,23 @@ export default function LoginPage() {
     }
   }, [router]);
 
-  // Nama petugas diatur admin (menu Petugas); nama bawaan dipakai bila belum diisi
-  const [staff, setStaff] = useState<{ wasit: string[]; admin: string[] }>({ wasit: WASIT_NAMES, admin: ADMIN_NAMES });
+  // Saran nama yang pernah dipakai (nama tetap diketik sendiri sebagai penanda)
+  const [staff, setStaff] = useState<{ wasit: string[]; admin: string[] }>({ wasit: [], admin: [] });
   useEffect(() => {
     api<{ wasit: string[]; admin: string[] }>("/api/staff").then(setStaff).catch(() => {});
   }, []);
   const names = staff[role];
-  useEffect(() => {
-    if (name && !names.includes(name)) setName("");
-  }, [names, name]);
+  const q = name.trim().toLowerCase();
+  const hints = names.filter((n) => n.toLowerCase() !== q && (!q || n.toLowerCase().includes(q))).slice(0, 6);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr("");
-    if (!name) return setErr("Pilih nama terlebih dahulu");
+    if (name.trim().length < 2) return setErr("Isi nama Anda terlebih dahulu");
     setBusy(true);
     try {
-      await api("/api/auth/login", { method: "POST", json: { role, name, pin } });
-      localStorage.setItem("bsr_last_login", JSON.stringify({ role, name }));
+      await api("/api/auth/login", { method: "POST", json: { role, name: name.trim(), pin } });
+      localStorage.setItem("bsr_last_login", JSON.stringify({ role, name: name.trim() }));
       router.replace(role === "admin" ? "/admin" : "/wasit");
     } catch (e) {
       setErr((e as Error).message);
@@ -92,7 +91,7 @@ export default function LoginPage() {
           <div className="space-y-6 p-6 sm:p-8">
             <div>
               <h2 className="font-display text-3xl font-bold uppercase tracking-tight text-ink-900">Masuk petugas</h2>
-              <p className="text-sm text-ink-500">Pilih peran dan nama, lalu masukkan PIN.</p>
+              <p className="text-sm text-ink-500">Pilih peran, ketik nama Anda, lalu masukkan PIN.</p>
             </div>
             <div>
               <div className="mb-2 text-sm font-semibold text-ink-700">Peran</div>
@@ -101,10 +100,7 @@ export default function LoginPage() {
                   <button
                     type="button"
                     key={r}
-                    onClick={() => {
-                      setRole(r);
-                      setName("");
-                    }}
+                    onClick={() => setRole(r)}
                     className={`rounded-xl px-3 py-3 text-left transition ${role === r ? "bg-white shadow-sm ring-1 ring-ink-100" : "text-ink-500 hover:text-ink-800"}`}
                   >
                     <span className={`block font-semibold ${role === r ? "text-ink-900" : ""}`}>{r === "wasit" ? "📷 Wasit finish" : "🖥️ Admin"}</span>
@@ -114,19 +110,34 @@ export default function LoginPage() {
               </div>
             </div>
             <div>
-              <div className="mb-2 text-sm font-semibold text-ink-700">Nama</div>
-              <div className={`grid max-h-56 gap-2 overflow-y-auto ${names.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
-                {names.map((n) => (
-                  <button
-                    type="button"
-                    key={n}
-                    onClick={() => setName(n)}
-                    className={`rounded-xl border-2 px-2 py-3 font-semibold transition ${name === n ? "border-track-600 bg-track-50 text-track-800" : "border-ink-100 text-ink-600 hover:border-ink-200"}`}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
+              <label htmlFor="nama" className="mb-2 block text-sm font-semibold text-ink-700">
+                Nama Anda <span className="font-normal text-ink-400">— tercatat di setiap foto & perubahan</span>
+              </label>
+              <input
+                id="nama"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoComplete="name"
+                autoCapitalize="words"
+                maxLength={40}
+                required
+                placeholder={role === "wasit" ? "mis. Budi Santoso" : "mis. Rina"}
+                className="w-full rounded-xl border-2 border-ink-100 bg-ink-50 px-4 py-3 text-lg font-semibold outline-none transition focus:border-track-500 focus:bg-white"
+              />
+              {hints.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {hints.map((n) => (
+                    <button
+                      type="button"
+                      key={n}
+                      onClick={() => setName(n)}
+                      className="rounded-full border border-ink-200 px-3 py-1 text-sm font-medium text-ink-600 transition hover:border-track-500 hover:text-track-700"
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
             <label className="block">
               <div className="mb-2 text-sm font-semibold text-ink-700">PIN {role === "wasit" ? "wasit" : "admin"}</div>

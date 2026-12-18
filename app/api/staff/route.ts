@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { handler, HttpError, isId, requireSession } from "@/lib/api";
 import { addLog, all, get, write } from "@/lib/store";
-import { cleanName, namesFor, staffKey } from "@/lib/staff";
+import { cleanName, namesFor, registeredNames, staffKey } from "@/lib/staff";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,7 @@ export const GET = handler(async (req: Request) => {
     const list = all("staff").sort((a, b) => a.role.localeCompare(b.role) || a.name.localeCompare(b.name, "id"));
     return NextResponse.json({ staff: list, wasit: namesFor("wasit"), admin: namesFor("admin") });
   }
-  return NextResponse.json({ wasit: namesFor("wasit"), admin: namesFor("admin") });
+  return NextResponse.json({ wasit: registeredNames("wasit"), admin: registeredNames("admin") });
 });
 
 /** Tambah nama petugas. Body: { name, role } */

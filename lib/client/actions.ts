@@ -8,6 +8,7 @@ export const ACTION_LABEL: Record<string, string> = {
   undo_done: "Batalkan selesai",
   move_photo: "Pindah foto",
   resend: "Tolak & minta foto ulang",
+  login: "Masuk",
   staff_add: "Tambah petugas",
   staff_del: "Hapus petugas",
 };
