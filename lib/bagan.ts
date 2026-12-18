@@ -355,22 +355,25 @@ async function doPush(heatId: string): Promise<{ ok: boolean; sent: number; erro
  */
 export async function baganTick(): Promise<{ ran: boolean; error?: string }> {
   if (process.env.BAGAN_SYNC === "off") return { ran: false };
-  const every = Number(process.env.BAGAN_SYNC_SECONDS || 15) * 1000;
+  const every = Number(process.env.BAGAN_SYNC_SECONDS || 20) * 1000;
   const ref = db().collection("meta").doc("bagan");
   const now = Date.now();
+  const mem = globalThis as unknown as { _baganNextAt?: number };
+  if (mem._baganNextAt && mem._baganNextAt > now) return { ran: false };
   const got = await db().runTransaction(async (tx) => {
     const cur = (await tx.get(ref)).data() as { nextAt?: number } | undefined;
     if (cur?.nextAt && cur.nextAt > now) return false;
     tx.set(ref, { nextAt: now + every, startedAt: now }, { merge: true });
     return true;
   });
+  mem._baganNextAt = now + every;
   if (!got) return { ran: false };
   try {
     await fresh(0);
     const ids = [...new Set(all("entries").filter((e) => e.baganPending).map((e) => e.heatId))];
     for (const id of ids) await pushHeatToBagan(id);
     const r = await syncFromBagan({ quiet: true });
-    await ref.set({ lastOkAt: Date.now(), lastChanged: r.changed, lastError: null }, { merge: true });
+    if (r.changed || (Date.now() % 300_000) < every) await ref.set({ lastOkAt: Date.now(), lastChanged: r.changed, lastError: null }, { merge: true });
     return { ran: true };
   } catch (e) {
     const error = (e as Error).message;

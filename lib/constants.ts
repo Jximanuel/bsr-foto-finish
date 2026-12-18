@@ -7,5 +7,5 @@ export const STATUS_LABEL: Record<HeatStatus, string> = {
   pending: "Menunggu diproses",
   done: "Selesai",
 };
-export const VIEWING_TTL_MS = 60_000;
+export const VIEWING_TTL_MS = 150_000;
 export const LATE_AFTER_MS = 5 * 60_000;

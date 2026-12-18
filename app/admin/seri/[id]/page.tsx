@@ -37,11 +37,11 @@ export default function AdminHeatPage({ params }: { params: Promise<{ id: string
   const results = useResultsForm(data?.entries, id);
   const { form, update, rowErr, dirtyCount } = results;
 
-  // Penanda "sedang dicek": heartbeat 20 detik, dilepas saat keluar.
+  // Penanda "sedang dicek": heartbeat 60 detik, dilepas saat keluar.
   useEffect(() => {
     const ping = () => api(`/api/heats/${id}/viewing`, { method: "POST", json: {} }).catch(() => {});
     ping();
-    const t = setInterval(ping, 20000);
+    const t = setInterval(ping, 60000);
     const release = () => navigator.sendBeacon?.(`/api/heats/${id}/viewing`, new Blob([JSON.stringify({ release: true })], { type: "application/json" }));
     window.addEventListener("pagehide", release);
     return () => {

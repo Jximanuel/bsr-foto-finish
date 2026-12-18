@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useBaganTick, useLive } from "@/lib/client/live";
+import { useLive } from "@/lib/client/live";
 import { BrandMark, LaneStripe } from "@/components/Brand";
 import type { EventT, HeatT, Me } from "@/lib/client/types";
 import { ConnDot, LogoutButton, STATUS_DOT } from "@/components/ui";
@@ -15,7 +15,6 @@ export default function WasitHome() {
   const [eventNo, setEventNo] = useState<number | null>(null);
   const { data: heats } = useLive<HeatT[]>(eventNo ? `/api/heats?event=${eventNo}` : null);
   const [, tick] = useState(0);
-  useBaganTick();
 
   useEffect(() => {
     const t = setInterval(() => tick((x) => x + 1), 30000);

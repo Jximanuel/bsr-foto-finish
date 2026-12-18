@@ -1,9 +1,11 @@
 /**
- * Penyimpanan data di Firestore dengan cache di memori tiap instance server.
+ * Penyimpanan data di Firestore, hemat kuota (cukup untuk paket gratis Spark).
  *
- * Setiap dokumen punya `updatedAt` (ms). Saat dibaca, instance hanya mengambil dokumen yang
- * berubah sejak terakhir kali (plus jeda 5 detik untuk selisih jam), jadi jumlah baca kecil
- * walau datanya 1.000+ peserta. Hapus = tanda `deleted: true` agar ikut terbaca sebagai perubahan.
+ * Tiap jenis data (acara, seri, peserta, foto) disimpan sebagai SATU dokumen `state/<jenis>`
+ * berisi map `m` { id → data }. Dokumen `state/_ver` menyimpan nomor versi tiap jenis.
+ * Server menyimpan salinan di memori; tiap permintaan cukup membaca `_ver` (1 baca) dan hanya
+ * memuat ulang jenis yang versinya berubah. Server baru menyala = ±5 baca (bukan 1.000+).
+ * Penulisan memakai set-merge per kolom, jadi beberapa server bisa menulis bersamaan tanpa saling timpa.
  */
 import { FieldValue } from "firebase-admin/firestore";
 import { db } from "./firebase";
@@ -90,63 +92,49 @@ interface Docs {
 }
 export type Coll = keyof Docs;
 const COLLS: Coll[] = ["events", "heats", "entries", "photos"];
-const OVERLAP_MS = 5000;
 
-type Stored<T> = T & { updatedAt: number; deleted?: boolean };
 interface Cache {
-  maps: { [K in Coll]: Map<string, Stored<Docs[K]>> };
-  cursor: Record<Coll, number>;
+  maps: { [K in Coll]: Map<string, Docs[K]> };
+  ver: Record<Coll, number>;
   loaded: boolean;
   checkedAt: number;
   inflight?: Promise<void>;
-  lastTs: number;
 }
 
-const g = globalThis as unknown as { _store?: Cache };
+const g = globalThis as unknown as { _store2?: Cache };
 function cache(): Cache {
-  if (!g._store) {
-    g._store = {
+  if (!g._store2) {
+    g._store2 = {
       maps: { events: new Map(), heats: new Map(), entries: new Map(), photos: new Map() },
-      cursor: { events: 0, heats: 0, entries: 0, photos: 0 },
+      ver: { events: -1, heats: -1, entries: -1, photos: -1 },
       loaded: false,
       checkedAt: 0,
-      lastTs: 0,
     };
   }
-  return g._store;
+  return g._store2;
 }
 
-/** Waktu tulis yang selalu naik di instance ini. */
-function stamp() {
-  const c = cache();
-  c.lastTs = Math.max(Date.now(), c.lastTs + 1);
-  return c.lastTs;
-}
+const stateDoc = (coll: Coll | "_ver") => db().collection("state").doc(coll);
 
-function apply<K extends Coll>(coll: K, id: string, v: Record<string, unknown>) {
-  const c = cache();
-  const map = c.maps[coll] as Map<string, Stored<Docs[K]>>;
-  const cur = map.get(id);
-  const ts = Number(v.updatedAt) || 0;
-  if (cur && cur.updatedAt > ts) return;
-  map.set(id, { ...(v as object), _id: id } as Stored<Docs[K]>);
-  if (ts > c.cursor[coll]) c.cursor[coll] = ts;
-}
-
-/** Pastikan cache memuat perubahan terbaru. maxAgeMs: lewati jika baru dicek. */
-export async function fresh(maxAgeMs = 400): Promise<void> {
+/** Pastikan salinan di memori sama dengan Firestore. maxAgeMs: lewati jika baru dicek. */
+export async function fresh(maxAgeMs = 1500): Promise<void> {
   const c = cache();
   if (c.inflight) return c.inflight;
   if (c.loaded && Date.now() - c.checkedAt <= maxAgeMs) return;
   const started = Date.now();
   c.inflight = (async () => {
-    await Promise.all(
-      COLLS.map(async (coll) => {
-        const ref = db().collection(coll);
-        const snap = c.loaded ? await ref.where("updatedAt", ">=", c.cursor[coll] - OVERLAP_MS).get() : await ref.get();
-        for (const d of snap.docs) apply(coll, d.id, d.data());
-      })
-    );
+    const vs = ((await stateDoc("_ver").get()).data() ?? {}) as Partial<Record<Coll, number>>;
+    const stale = COLLS.filter((k) => (vs[k] ?? 0) !== c.ver[k]);
+    if (stale.length) {
+      const snaps = await db().getAll(...stale.map((k) => stateDoc(k)));
+      stale.forEach((k, i) => {
+        const data = (snaps[i].data() ?? {}) as { m?: Record<string, Record<string, unknown>>; v?: number };
+        const map = new Map<string, Docs[typeof k]>();
+        for (const [id, v] of Object.entries(data.m ?? {})) map.set(id, { ...v, _id: id } as unknown as Docs[typeof k]);
+        (c.maps as Record<Coll, Map<string, unknown>>)[k] = map;
+        c.ver[k] = data.v ?? vs[k] ?? 0;
+      });
+    }
     c.loaded = true;
     c.checkedAt = started;
   })().finally(() => {
@@ -156,43 +144,56 @@ export async function fresh(maxAgeMs = 400): Promise<void> {
 }
 
 export function all<K extends Coll>(coll: K): Docs[K][] {
-  const out: Docs[K][] = [];
-  for (const v of cache().maps[coll].values()) if (!v.deleted) out.push(v as Docs[K]);
-  return out;
+  return [...cache().maps[coll].values()] as Docs[K][];
 }
 
 export function get<K extends Coll>(coll: K, id: string): Docs[K] | undefined {
-  const v = cache().maps[coll].get(id);
-  return v && !v.deleted ? (v as Docs[K]) : undefined;
+  return cache().maps[coll].get(id) as Docs[K] | undefined;
 }
 
 export type Op =
   | { coll: Coll; id: string; set: Record<string, unknown>; replace?: boolean }
   | { coll: Coll; id: string; del: true };
 
-/** Tulis beberapa dokumen sekaligus (dipotong per 400). */
+/** Tulis beberapa perubahan sekaligus: satu set-merge per jenis data + naikkan versinya. */
 export async function write(ops: Op[]): Promise<void> {
-  for (let i = 0; i < ops.length; i += 400) {
-    const chunk = ops.slice(i, i + 400);
-    const batch = db().batch();
-    const local: [Coll, string, Record<string, unknown>][] = [];
-    for (const op of chunk) {
-      const ref = db().collection(op.coll).doc(op.id);
-      const updatedAt = stamp();
-      if ("del" in op) {
-        batch.set(ref, { deleted: true, updatedAt }, { merge: true });
-        const cur = cache().maps[op.coll].get(op.id);
-        local.push([op.coll, op.id, { ...(cur ?? {}), deleted: true, updatedAt }]);
-      } else {
+  if (!ops.length) return;
+  const byColl = new Map<Coll, Op[]>();
+  for (const op of ops) {
+    if (!byColl.has(op.coll)) byColl.set(op.coll, []);
+    byColl.get(op.coll)!.push(op);
+  }
+  const batch = db().batch();
+  const verInc: Record<string, unknown> = {};
+  for (const [coll, list] of byColl) {
+    const m: Record<string, unknown> = {};
+    for (const op of list) {
+      if ("del" in op) m[op.id] = FieldValue.delete();
+      else {
         const { _id: _ignored, ...data } = op.set as { _id?: string };
-        const v = { ...data, deleted: false, updatedAt };
-        batch.set(ref, v, { merge: !op.replace });
-        const cur = op.replace ? undefined : cache().maps[op.coll].get(op.id);
-        local.push([op.coll, op.id, { ...(cur ?? {}), ...v }]);
+        // replace: hapus dulu lalu isi penuh tidak bisa dalam satu merge → tulis seluruh kolom yang dikenal
+        m[op.id] = data;
       }
     }
-    await batch.commit();
-    for (const [coll, id, v] of local) apply(coll, id, v);
+    batch.set(stateDoc(coll), { m, v: FieldValue.increment(1) }, { merge: true });
+    verInc[coll] = FieldValue.increment(1);
+  }
+  batch.set(stateDoc("_ver"), verInc, { merge: true });
+  await batch.commit();
+
+  // Salinan lokal
+  const c = cache();
+  for (const [coll, list] of byColl) {
+    const map = c.maps[coll] as unknown as Map<string, Record<string, unknown>>;
+    for (const op of list) {
+      if ("del" in op) map.delete(op.id);
+      else {
+        const { _id: _ignored, ...data } = op.set as { _id?: string };
+        map.set(op.id, { ...(op.replace ? {} : map.get(op.id) ?? {}), ...data, _id: op.id });
+      }
+    }
+    // versi lokal sengaja tidak dinaikkan: pengecekan berikutnya memuat ulang dari Firestore
+    // (aman bila server lain menulis di saat yang sama)
   }
 }
 
@@ -200,36 +201,30 @@ export function put(coll: Coll, id: string, set: Record<string, unknown>, replac
   return write([{ coll, id, set, replace }]);
 }
 
-/** Buat dokumen hanya jika belum ada. false = sudah ada. */
+/** Buat data hanya jika belum ada. false = sudah ada. */
 export async function create(coll: Coll, id: string, set: Record<string, unknown>): Promise<boolean> {
-  const updatedAt = stamp();
-  const v = { ...set, deleted: false, updatedAt };
-  try {
-    await db().collection(coll).doc(id).create(v);
-  } catch (e) {
-    if ((e as { code?: number }).code === 6) return false; // ALREADY_EXISTS
-    throw e;
-  }
-  apply(coll, id, v);
+  await fresh(0);
+  if (get(coll, id)) return false;
+  await write([{ coll, id, set, replace: true }]);
   return true;
 }
 
-/* ---------- Log (tidak di-cache) ---------- */
+/* ---------- Log: satu dokumen per seri ---------- */
 export async function addLog(heatId: string, actor: string, action: string, detail: string) {
-  await db().collection("logs").add({ heatId, actor, action, detail, at: new Date().toISOString() });
+  const at = new Date().toISOString();
+  const item = { _id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, heatId, actor, action, detail, at };
+  await db().collection("logs").doc(heatId).set({ items: FieldValue.arrayUnion(item) }, { merge: true });
 }
 
 export async function logsOf(heatId: string, limit = 100): Promise<LogDoc[]> {
-  const snap = await db().collection("logs").where("heatId", "==", heatId).get();
-  return snap.docs
-    .map((d) => ({ ...(d.data() as Omit<LogDoc, "_id">), _id: d.id }))
-    .sort((a, b) => (a.at < b.at ? 1 : -1))
-    .slice(0, limit);
+  const d = await db().collection("logs").doc(heatId).get();
+  const items = ((d.data()?.items ?? []) as LogDoc[]).slice();
+  return items.sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, limit);
 }
 
 /** Hapus permanen semua data (hanya untuk skrip impor ulang). */
 export async function wipeAll() {
-  for (const coll of [...COLLS, "logs", "live", "photoData"]) {
+  for (const coll of ["state", "logs", "live", "photoData", "events", "heats", "entries", "photos"]) {
     const ref = db().collection(coll);
     for (;;) {
       const snap = await ref.limit(400).get();
@@ -239,16 +234,14 @@ export async function wipeAll() {
       await b.commit();
     }
   }
-  delete g._store;
+  delete g._store2;
 }
 
-export const serverTime = FieldValue.serverTimestamp;
-
-/* ---------- Kunci id dokumen ---------- */
+/* ---------- Kunci id ---------- */
 export const eventKey = (no: number) => `e${no}`;
 export const heatKey = (eventNo: number, heatNo: number) => `h${eventNo}-${heatNo}`;
 export const entryKey = (heatId: string, bib: string) => `${heatId}~${bib.replace(/[^\w-]/g, "_") || "x"}`;
-export const isId = (id: string) => /^[\w~.-]{1,150}$/.test(id);
+export const isId = (id: string) => /^[\w~-]{1,150}$/.test(id);
 
 export const byOrder = <T extends { order?: number; lane?: number | null }>(a: T, b: T) =>
   (a.order ?? 0) - (b.order ?? 0) || (a.lane ?? 0) - (b.lane ?? 0);

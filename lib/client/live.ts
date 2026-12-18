@@ -75,7 +75,7 @@ export function useStream(listener?: Listener) {
 export function useLive<T>(url: string | null, opts?: SWRConfiguration) {
   useEffect(() => ensureStream(), []);
   return useSWR<T>(url, fetcher as (u: string) => Promise<T>, {
-    refreshInterval: () => (connected ? 30000 : 5000),
+    refreshInterval: () => (connected ? 60000 : 8000),
     revalidateOnFocus: true,
     keepPreviousData: true,
     ...opts,
@@ -92,7 +92,7 @@ export function useBaganTick(enabled = true) {
       fetch("/api/bagan/sync?tick=1", { method: "POST" }).catch(() => {});
     };
     const first = setTimeout(tick, 1500);
-    const t = setInterval(tick, 15000);
+    const t = setInterval(tick, 30000);
     return () => {
       stop = true;
       clearTimeout(first);

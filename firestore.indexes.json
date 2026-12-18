@@ -1,1 +1,8 @@
-{ "indexes": [], "fieldOverrides": [] }
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "state", "fieldPath": "m", "indexes": [] },
+    { "collectionGroup": "logs", "fieldPath": "items", "indexes": [] },
+    { "collectionGroup": "photoData", "fieldPath": "data", "indexes": [] }
+  ]
+}

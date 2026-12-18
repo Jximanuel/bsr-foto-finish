@@ -6,7 +6,7 @@ import { emit } from "@/lib/bus";
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
 
-/** Body: { release?: boolean } — tanda "sedang dicek" (kedaluwarsa 60 detik, diperbarui tiap 20 detik). */
+/** Body: { release?: boolean } — tanda "sedang dicek" (kedaluwarsa 150 detik, diperbarui tiap 60 detik). */
 export const POST = handler(async (req: Request, { params }: Ctx) => {
   const s = await requireSession(["admin"]);
   const { id } = await params;
