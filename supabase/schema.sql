@@ -130,8 +130,7 @@ end $$;
 create or replace function wipe_all() returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  truncate kv, kv_ver, logs, live, locks;
-  delete from meta;
+  truncate kv, kv_ver, logs, live, locks, meta;
 end $$;
 
 revoke all on function apply_ops(jsonb), kv_create(text, text, jsonb), kv_load(text[]),
