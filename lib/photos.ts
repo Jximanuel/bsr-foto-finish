@@ -16,6 +16,13 @@ export async function savePhotoFile(filename: string, data: Buffer, contentType:
   if (error) throw new Error(`Gagal simpan foto: ${error.message}`);
 }
 
+/** Hapus file foto dari penyimpanan. */
+export async function deletePhotoFile(filename: string) {
+  const { error } = await sb().storage.from(BUCKET).remove([`${PHOTO_DIR}/${filename}`]);
+  if (error) console.warn("[foto] gagal hapus file:", error.message);
+  g._signed?.delete(filename);
+}
+
 /** URL bertanda tangan. Disimpan di memori ±1 hari agar URL-nya sama → browser memakai cache. */
 const g = globalThis as unknown as { _signed?: Map<string, { url: string; until: number }> };
 export async function readPhoto(filename: string): Promise<{ url: string } | null> {

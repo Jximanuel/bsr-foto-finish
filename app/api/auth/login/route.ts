@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { COOKIE, signSession } from "@/lib/auth";
-import { ADMIN_NAMES, WASIT_NAMES } from "@/lib/constants";
+import { namesFor } from "@/lib/staff";
+import { fresh } from "@/lib/store";
 import { rpc } from "@/lib/supa";
 
 const WINDOW_MS = 10 * 60_000;
@@ -18,7 +19,8 @@ async function failGate(ip: string, failed: boolean): Promise<boolean> {
 
 export async function POST(req: Request) {
   const { role, name, pin } = (await req.json().catch(() => ({}))) as { role?: string; name?: string; pin?: string };
-  const names = role === "wasit" ? WASIT_NAMES : role === "admin" ? ADMIN_NAMES : null;
+  await fresh().catch(() => {});
+  const names = role === "wasit" || role === "admin" ? namesFor(role) : null;
   if (!names || !name || !names.includes(name)) {
     return NextResponse.json({ error: "Pilih peran dan nama" }, { status: 400 });
   }

@@ -28,7 +28,15 @@ export default function LoginPage() {
     }
   }, [router]);
 
-  const names = role === "wasit" ? WASIT_NAMES : ADMIN_NAMES;
+  // Nama petugas diatur admin (menu Petugas); nama bawaan dipakai bila belum diisi
+  const [staff, setStaff] = useState<{ wasit: string[]; admin: string[] }>({ wasit: WASIT_NAMES, admin: ADMIN_NAMES });
+  useEffect(() => {
+    api<{ wasit: string[]; admin: string[] }>("/api/staff").then(setStaff).catch(() => {});
+  }, []);
+  const names = staff[role];
+  useEffect(() => {
+    if (name && !names.includes(name)) setName("");
+  }, [names, name]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -107,13 +115,13 @@ export default function LoginPage() {
             </div>
             <div>
               <div className="mb-2 text-sm font-semibold text-ink-700">Nama</div>
-              <div className={`grid gap-2 ${names.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
+              <div className={`grid max-h-56 gap-2 overflow-y-auto ${names.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
                 {names.map((n) => (
                   <button
                     type="button"
                     key={n}
                     onClick={() => setName(n)}
-                    className={`rounded-xl border-2 py-3 font-semibold transition ${name === n ? "border-track-600 bg-track-50 text-track-800" : "border-ink-100 text-ink-600 hover:border-ink-200"}`}
+                    className={`rounded-xl border-2 px-2 py-3 font-semibold transition ${name === n ? "border-track-600 bg-track-50 text-track-800" : "border-ink-100 text-ink-600 hover:border-ink-200"}`}
                   >
                     {n}
                   </button>

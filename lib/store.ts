@@ -53,6 +53,7 @@ export interface ResendRequest {
   at: string;
   reason: string;
   photoId: string;
+  filename?: string;
   /** Wasit pengirim foto yang salah */
   from: string;
 }
@@ -89,6 +90,13 @@ export interface PhotoDoc {
   rejectedBy?: string | null;
   rejectedAt?: string | null;
 }
+export interface StaffDoc {
+  _id: string;
+  name: string;
+  role: "wasit" | "admin";
+  createdBy?: string | null;
+  createdAt?: string | null;
+}
 export interface LogDoc {
   _id: string;
   heatId: string;
@@ -103,9 +111,10 @@ interface Docs {
   heats: HeatDoc;
   entries: EntryDoc;
   photos: PhotoDoc;
+  staff: StaffDoc;
 }
 export type Coll = keyof Docs;
-const COLLS: Coll[] = ["events", "heats", "entries", "photos"];
+const COLLS: Coll[] = ["events", "heats", "entries", "photos", "staff"];
 
 interface Cache {
   maps: { [K in Coll]: Map<string, Docs[K]> };
@@ -119,8 +128,8 @@ const g = globalThis as unknown as { _store2?: Cache };
 function cache(): Cache {
   if (!g._store2) {
     g._store2 = {
-      maps: { events: new Map(), heats: new Map(), entries: new Map(), photos: new Map() },
-      ver: { events: -1, heats: -1, entries: -1, photos: -1 },
+      maps: { events: new Map(), heats: new Map(), entries: new Map(), photos: new Map(), staff: new Map() },
+      ver: { events: -1, heats: -1, entries: -1, photos: -1, staff: -1 },
       loaded: false,
       checkedAt: 0,
     };

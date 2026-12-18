@@ -37,6 +37,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const nav = [
     { href: "/admin", label: "Antrian" },
     { href: "/admin/rekap", label: "Papan status" },
+    { href: "/admin/riwayat", label: "Riwayat" },
+    { href: "/admin/petugas", label: "Petugas" },
   ];
 
   return (

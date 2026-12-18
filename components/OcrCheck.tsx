@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { mutate } from "swr";
 import { api } from "@/lib/client/fetcher";
 import type { HeatT, PhotoT } from "@/lib/client/types";
@@ -38,25 +38,6 @@ export function OcrChip({ photo, heatKey }: { photo?: PhotoT; heatKey: string })
   const [busy, setBusy] = useState(false);
   if (!photo) return null;
   const o = photo.ocr;
-  if (photo.rejected) {
-    return (
-      <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-ink-100 px-3 py-2 text-sm text-ink-600 ring-1 ring-ink-200">
-        <span className="font-semibold">⟳ Ditolak {photo.rejectedBy ? `oleh ${photo.rejectedBy}` : ""} · menunggu foto ulang dari wasit</span>
-        <button
-          disabled={busy}
-          onClick={async () => {
-            setBusy(true);
-            await api(`/api/photos/${photo._id}/resend`, { method: "DELETE" }).catch(() => {});
-            setBusy(false);
-            mutate((k) => typeof k === "string" && k.startsWith("/api/"));
-          }}
-          className="ml-auto rounded-lg bg-white px-2 py-0.5 text-xs font-semibold ring-1 ring-ink-200 hover:bg-ink-50"
-        >
-          Batalkan
-        </button>
-      </div>
-    );
-  }
   const recheck = async () => {
     setBusy(true);
     await api(`/api/photos/${photo._id}/check`, { method: "POST" }).catch(() => {});
@@ -94,7 +75,7 @@ export function OcrChip({ photo, heatKey }: { photo?: PhotoT; heatKey: string })
         <button
           disabled={busy}
           onClick={async () => {
-            if (!confirm("Tolak foto ini dan minta wasit mengirim ulang foto seri ini?")) return;
+            if (!confirm("Tolak foto ini? Foto akan DIHAPUS dan wasit diminta mengirim ulang foto seri ini.")) return;
             setBusy(true);
             await requestResend(photo._id, reasonOf(photo)).catch((e) => alert((e as Error).message));
             setBusy(false);
@@ -175,10 +156,10 @@ export function OcrMismatchPopup({
         <div className="flex flex-wrap gap-2 border-t border-ink-100 bg-ink-50 px-5 py-3">
           <button
             disabled={busy}
-            onClick={() => act(() => requestResend(p._id, reasonOf(p)))}
+            onClick={() => confirm("Foto ini akan DIHAPUS dan wasit diminta mengirim ulang. Lanjutkan?") && act(() => requestResend(p._id, reasonOf(p)))}
             className="w-full rounded-xl bg-red-600 px-3 py-2.5 font-semibold text-white hover:bg-red-700 disabled:opacity-60"
           >
-            ⟳ Minta wasit kirim ulang foto
+            ⟳ Tolak (hapus) & minta wasit kirim ulang
           </button>
           {o.suggestedHeatId && (
             <button
@@ -208,6 +189,81 @@ export function OcrMismatchPopup({
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Lencana "menunggu foto ulang" + batalkan permintaan. */
+export function CancelResend({ heatId, heatKey }: { heatId: string; heatKey: string }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 py-0.5 pl-2.5 pr-1 text-sm font-bold text-white">
+      ⟳ Menunggu foto ulang dari wasit
+      <button
+        disabled={busy}
+        onClick={async () => {
+          if (!confirm("Batalkan permintaan foto ulang untuk seri ini?")) return;
+          setBusy(true);
+          await api(`/api/heats/${heatId}/resend`, { method: "DELETE" }).catch((e) => alert((e as Error).message));
+          setBusy(false);
+          mutate(heatKey);
+        }}
+        className="rounded-full bg-white/20 px-2 text-xs hover:bg-white/30"
+      >
+        Batalkan
+      </button>
+    </span>
+  );
+}
+
+/** Admin mengganti foto (atau menambah foto bila belum ada). Model ML otomatis membaca foto baru. */
+export function ReplacePhoto({ heatId, heatKey, photo }: { heatId: string; heatKey: string; photo?: PhotoT }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  async function onFile(f?: File | null) {
+    if (!f) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      // Kecilkan dulu di browser (sama seperti HP wasit); server mengecilkan lagi
+      const { default: imageCompression } = await import("browser-image-compression");
+      const small = await imageCompression(f, { maxWidthOrHeight: 1280, maxSizeMB: 0.25, initialQuality: 0.75, fileType: "image/jpeg", useWebWorker: true }).catch(() => f);
+      const fd = new FormData();
+      fd.append("file", small, "foto.jpg");
+      if (photo) fd.append("replace", photo._id);
+      const r = await fetch(`/api/heats/${heatId}/photos`, { method: "POST", body: fd });
+      const d = (await r.json().catch(() => ({}))) as { error?: string };
+      if (!r.ok) throw new Error(d.error || `Gagal (${r.status})`);
+      setMsg(photo ? "Foto diganti · sedang dibaca ulang oleh sistem…" : "Foto ditambahkan · sedang dibaca oleh sistem…");
+      mutate(heatKey);
+      setTimeout(() => mutate(heatKey), 8000);
+    } catch (e) {
+      setMsg((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+      <button
+        disabled={busy}
+        onClick={() => ref.current?.click()}
+        className="rounded-lg bg-white px-3 py-1.5 font-semibold text-ink-700 shadow-sm ring-1 ring-ink-200 hover:bg-ink-50 disabled:opacity-60"
+      >
+        {busy ? "Mengunggah…" : photo ? "🔁 Ganti foto ini" : "➕ Tambah foto"}
+      </button>
+      {msg && <span className="text-ink-500">{msg}</span>}
+      <input
+        ref={ref}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(e) => {
+          onFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
     </div>
   );
 }

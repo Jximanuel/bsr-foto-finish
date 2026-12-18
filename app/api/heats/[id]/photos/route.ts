@@ -1,9 +1,9 @@
 import { after, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { handler, HttpError, isId, requireSession } from "@/lib/api";
-import { addLog, all, create, get } from "@/lib/store";
+import { addLog, all, create, get, write } from "@/lib/store";
 import { emit } from "@/lib/bus";
-import { refreshHeatPhotos, savePhotoFile } from "@/lib/photos";
+import { deletePhotoFile, refreshHeatPhotos, savePhotoFile } from "@/lib/photos";
 import { shrinkPhoto } from "@/lib/shrink";
 import { checkPhoto } from "@/lib/ocr";
 
@@ -26,6 +26,11 @@ export const POST = handler(async (req: Request, { params }: Ctx) => {
   if (file.size > MAX_BYTES) throw new HttpError(413, "Foto terlalu besar (maks. 4 MB)");
   const ext = EXT[file.type];
   if (!ext) throw new HttpError(415, "Format foto tidak didukung");
+  // Admin mengganti foto: foto lama dihapus setelah foto baru tersimpan
+  const replaceId = String(form.get("replace") ?? "");
+  const old = replaceId ? get("photos", replaceId) : undefined;
+  if (replaceId && s.role !== "admin") throw new HttpError(403, "Hanya admin yang bisa mengganti foto");
+  if (replaceId && (!old || old.heatId !== id)) throw new HttpError(404, "Foto yang diganti tidak ditemukan");
   const clientId = String(form.get("clientId") ?? "").replace(/[^\w-]/g, "").slice(0, 64) || null;
   const photoId = clientId ? `c-${clientId}` : `p-${randomUUID()}`;
 
@@ -56,6 +61,10 @@ export const POST = handler(async (req: Request, { params }: Ctx) => {
     return NextResponse.json({ photo: get("photos", photoId) ?? { ...photo, _id: photoId }, duplicate: true });
   }
 
+  if (old) {
+    await write([{ coll: "photos", id: old._id, del: true }]);
+    await deletePhotoFile(old.filename);
+  }
   const wasDone = heat.status === "done";
   const wasResend = !!heat.resendRequest;
   await refreshHeatPhotos(id, {
@@ -65,7 +74,12 @@ export const POST = handler(async (req: Request, { params }: Ctx) => {
     resendRequest: null,
     ...(wasDone ? { extraPhoto: true, doneBy: null, doneAt: null } : {}),
   });
-  await addLog(id, s.name, "upload", wasResend ? `${filename} (foto ulang)` : wasDone ? `${filename} (foto tambahan)` : filename);
+  await addLog(
+    id,
+    s.name,
+    old ? "replace" : "upload",
+    old ? `Foto ${old.filename} (dari ${old.uploadedBy}) diganti dengan ${filename}` : wasResend ? `${filename} (foto ulang)` : wasDone ? `${filename} (foto tambahan)` : filename
+  );
 
   const label = `Acara ${heat.eventNo} · ${heat.eventName} · Seri ${heat.heatNo}/${heat.heatTotal}`;
   await emit({ type: "photo.added", heatId: id, by: s.name, label }, { type: "heat.updated", heatId: id, status: "pending", by: s.name });

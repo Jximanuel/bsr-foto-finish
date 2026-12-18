@@ -51,12 +51,20 @@ dengan pilihan *Pindahkan ke seri yang cocok*, *Lihat foto*, atau *Abaikan, data
 kartu antrian juga diberi tanda merah.
 
 **Minta kirim ulang:** admin bisa menekan *Minta wasit kirim ulang foto* (di popup atau di bawah foto).
-Foto itu ditandai *ditolak* (tidak dihitung, seri kembali "belum ada foto") dan semua HP wasit
+Foto itu **dihapus** dari database dan penyimpanan (tercatat di riwayat), seri kembali "belum ada foto", dan semua HP wasit
 menampilkan peringatan merah layar penuh, dengan bunyi dan getar, berisi seri yang harus difoto ulang beserta alasannya.
 Peringatan tidak bisa ditutup sampai wasit membuka seri itu, dan hilang otomatis begitu foto baru terkirim.
 
 Lokal: `python -m venv .venv && .venv/bin/pip install -r requirements.txt`, lalu
 `.venv/bin/python scripts/ocr-dev.py` dan isi `OCR_URL=http://127.0.0.1:5328/api/ocr` di `.env.local`.
+
+## Petugas & riwayat
+- **Petugas** (`/admin/petugas`): admin menambah/menghapus nama wasit dan admin. Nama-nama ini yang muncul di halaman login
+  (bila belum diisi dipakai nama bawaan Wasit 1–2 / Admin 1–3). PIN tetap satu per peran.
+- **Riwayat** (`/admin/riwayat`): semua aktivitas (unggah, ganti, tolak, pindah foto, isi waktu, tandai selesai, kirim ke Bagan)
+  beserta nama petugas dan waktunya; bisa disaring per petugas.
+- **Ganti foto** (admin, di halaman seri): foto lama dihapus, foto baru disimpan dan otomatis dibaca ulang oleh model ML.
+  Foto yang dipindah ke seri lain juga dibaca ulang.
 
 ## Data
 - Peserta, lintasan, seri, klub, tim estafet & jadwal final: dari Bagan.

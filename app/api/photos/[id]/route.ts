@@ -1,9 +1,9 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { handler, HttpError, isId, requireSession } from "@/lib/api";
 import { addLog, get, put } from "@/lib/store";
 import { emit } from "@/lib/bus";
 import { refreshHeatPhotos } from "@/lib/photos";
-import { recheckPhoto, syncHeatWarn } from "@/lib/ocr";
+import { checkPhoto, recheckPhoto, syncHeatWarn } from "@/lib/ocr";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -42,5 +42,8 @@ export const PATCH = handler(async (req: Request, { params }: Ctx) => {
     { type: "photo.added", heatId, by: s.name, label: toLabel },
     { type: "heat.updated", heatId, by: s.name }
   );
+  // Model ML membaca ulang foto untuk seri barunya
+  const origin = new URL(req.url).origin;
+  after(() => checkPhoto(id, origin).catch((e) => console.warn("[ocr]", (e as Error).message)));
   return NextResponse.json({ ok: true });
 });

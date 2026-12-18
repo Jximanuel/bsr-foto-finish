@@ -7,7 +7,8 @@ import { useLive } from "@/lib/client/live";
 import { api } from "@/lib/client/fetcher";
 import type { EventT, HeatDetail, HeatT, Me } from "@/lib/client/types";
 import { PhotoViewer } from "@/components/PhotoViewer";
-import { OcrChip, OcrMismatchPopup } from "@/components/OcrCheck";
+import { OcrChip, OcrMismatchPopup, ReplacePhoto, CancelResend } from "@/components/OcrCheck";
+import { ACTION_LABEL } from "@/lib/client/actions";
 import { StatusBadge, Spinner } from "@/components/ui";
 import { TimeInput } from "@/components/TimeInput";
 import { BaganStatus } from "@/components/BaganStatus";
@@ -16,15 +17,6 @@ import { clock, shortDistance } from "@/lib/client/format";
 import { isLate } from "@/lib/client/late";
 import { VIEWING_TTL_MS } from "@/lib/constants";
 
-const ACTION_LABEL: Record<string, string> = {
-  upload: "Unggah foto",
-  edit_time: "Edit waktu/KET.",
-  bagan: "Kirim ke Bagan",
-  mark_done: "Tandai selesai",
-  undo_done: "Batalkan selesai",
-  move_photo: "Pindah foto",
-  resend: "Foto ulang",
-};
 
 export default function AdminHeatPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -142,7 +134,7 @@ export default function AdminHeatPage({ params }: { params: Promise<{ id: string
         </div>
         <StatusBadge status={heat.status} late={isLate(heat)} />
         {heat.extraPhoto && heat.status === "pending" && <span className="rounded-full bg-orange-500 px-2.5 py-0.5 text-sm font-bold text-white">Foto tambahan</span>}
-        {heat.resendRequest && <span className="rounded-full bg-red-600 px-2.5 py-0.5 text-sm font-bold text-white">⟳ Menunggu foto ulang dari wasit</span>}
+        {heat.resendRequest && <CancelResend heatId={id} heatKey={key} />}
         {viewing && <span className="rounded-full bg-violet-600 px-2.5 py-0.5 text-sm font-bold text-white">Sedang dicek {viewing}</span>}
         <div className="ml-auto flex gap-2">
           {prev && (
@@ -162,6 +154,7 @@ export default function AdminHeatPage({ params }: { params: Promise<{ id: string
         <section>
           <PhotoViewer photos={photos} index={Math.min(photoIdx, Math.max(0, photos.length - 1))} setIndex={setPhotoIdx} fullscreen={fullscreen} setFullscreen={setFullscreen} />
           {photos.length > 0 && <OcrChip photo={photos[Math.min(photoIdx, photos.length - 1)]} heatKey={key} />}
+          <ReplacePhoto heatId={id} heatKey={key} photo={photos.length ? photos[Math.min(photoIdx, photos.length - 1)] : undefined} />
           {photos.length > 0 && <MovePhoto photoId={photos[Math.min(photoIdx, photos.length - 1)]._id} currentHeatId={id} />}
           <p className="mt-2 text-sm text-ink-500">
             Pintasan: <kbd>←</kbd>/<kbd>→</kbd> ganti foto · <kbd>S</kbd> tandai selesai · <kbd>Esc</kbd> kembali
