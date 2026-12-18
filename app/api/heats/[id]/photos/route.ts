@@ -57,13 +57,15 @@ export const POST = handler(async (req: Request, { params }: Ctx) => {
   }
 
   const wasDone = heat.status === "done";
+  const wasResend = !!heat.resendRequest;
   await refreshHeatPhotos(id, {
     status: "pending",
     lastPhotoAt: photo.uploadedAt,
     lastPhotoBy: s.name,
+    resendRequest: null,
     ...(wasDone ? { extraPhoto: true, doneBy: null, doneAt: null } : {}),
   });
-  await addLog(id, s.name, "upload", wasDone ? `${filename} (foto tambahan)` : filename);
+  await addLog(id, s.name, "upload", wasResend ? `${filename} (foto ulang)` : wasDone ? `${filename} (foto tambahan)` : filename);
 
   const label = `Acara ${heat.eventNo} · ${heat.eventName} · Seri ${heat.heatNo}/${heat.heatTotal}`;
   await emit({ type: "photo.added", heatId: id, by: s.name, label }, { type: "heat.updated", heatId: id, status: "pending", by: s.name });

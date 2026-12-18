@@ -33,6 +33,25 @@ export interface HeatT {
   baganSyncedAt?: string;
   /** Jumlah foto yang terbaca tidak sesuai dengan seri ini (belum diabaikan) */
   ocrWarn?: number;
+  resendRequest?: ResendT | null;
+}
+
+export interface ResendT {
+  by: string;
+  at: string;
+  reason: string;
+  photoId: string;
+  from: string;
+}
+
+/** Seri yang harus difoto ulang (GET /api/resend) */
+export interface ResendItem extends ResendT {
+  heatId: string;
+  eventNo: number;
+  eventName: string;
+  heatNo: number;
+  heatTotal: number;
+  scheduled: string;
 }
 
 export interface EntryT {
@@ -59,6 +78,8 @@ export interface PhotoT {
   uploadedBy?: string;
   uploadedAt: string;
   ocr?: OcrT;
+  rejected?: boolean;
+  rejectedBy?: string;
 }
 
 /** Hasil model ML pembaca Lembar Juri Finish */

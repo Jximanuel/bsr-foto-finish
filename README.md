@@ -48,7 +48,12 @@ dijalankan di CPU dengan ONNX Runtime. Server Next.js (`lib/ocr.ts`) lalu mencoc
 **Acara N**, **Seri X/Y**, nama acara, nomor dada, dan nama peserta, lalu memberi skor ke setiap seri.
 Jika seri lain jauh lebih cocok daripada seri tujuan foto, admin melihat popup **Data tidak sesuai**
 dengan pilihan *Pindahkan ke seri yang cocok*, *Lihat foto*, atau *Abaikan, data benar*;
-kartu antrian juga diberi tanda merah. Wasit tidak melihat apa pun (tetap hanya memotret).
+kartu antrian juga diberi tanda merah.
+
+**Minta kirim ulang:** admin bisa menekan *Minta wasit kirim ulang foto* (di popup atau di bawah foto).
+Foto itu ditandai *ditolak* (tidak dihitung, seri kembali "belum ada foto") dan semua HP wasit
+menampilkan peringatan merah layar penuh, dengan bunyi dan getar, berisi seri yang harus difoto ulang beserta alasannya.
+Peringatan tidak bisa ditutup sampai wasit membuka seri itu, dan hilang otomatis begitu foto baru terkirim.
 
 Lokal: `python -m venv .venv && .venv/bin/pip install -r requirements.txt`, lalu
 `.venv/bin/python scripts/ocr-dev.py` dan isi `OCR_URL=http://127.0.0.1:5328/api/ocr` di `.env.local`.

@@ -23,6 +23,7 @@ const ACTION_LABEL: Record<string, string> = {
   mark_done: "Tandai selesai",
   undo_done: "Batalkan selesai",
   move_photo: "Pindah foto",
+  resend: "Foto ulang",
 };
 
 export default function AdminHeatPage({ params }: { params: Promise<{ id: string }> }) {
@@ -141,6 +142,7 @@ export default function AdminHeatPage({ params }: { params: Promise<{ id: string
         </div>
         <StatusBadge status={heat.status} late={isLate(heat)} />
         {heat.extraPhoto && heat.status === "pending" && <span className="rounded-full bg-orange-500 px-2.5 py-0.5 text-sm font-bold text-white">Foto tambahan</span>}
+        {heat.resendRequest && <span className="rounded-full bg-red-600 px-2.5 py-0.5 text-sm font-bold text-white">⟳ Menunggu foto ulang dari wasit</span>}
         {viewing && <span className="rounded-full bg-violet-600 px-2.5 py-0.5 text-sm font-bold text-white">Sedang dicek {viewing}</span>}
         <div className="ml-auto flex gap-2">
           {prev && (

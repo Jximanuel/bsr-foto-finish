@@ -45,6 +45,16 @@ export interface HeatDoc {
   baganError?: string | null;
   baganSyncedAt?: string | null;
   ocrWarn?: number;
+  /** Admin meminta wasit mengirim ulang foto seri ini */
+  resendRequest?: ResendRequest | null;
+}
+export interface ResendRequest {
+  by: string;
+  at: string;
+  reason: string;
+  photoId: string;
+  /** Wasit pengirim foto yang salah */
+  from: string;
 }
 export interface EntryDoc {
   _id: string;
@@ -74,6 +84,10 @@ export interface PhotoDoc {
   uploadedBy: string;
   uploadedAt: string;
   ocr?: Record<string, unknown> | null;
+  /** Ditolak admin (salah seri / tidak jelas): tidak dihitung, menunggu foto ulang */
+  rejected?: boolean;
+  rejectedBy?: string | null;
+  rejectedAt?: string | null;
 }
 export interface LogDoc {
   _id: string;

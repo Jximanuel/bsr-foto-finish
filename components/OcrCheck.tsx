@@ -21,10 +21,42 @@ function useAutoCheck(photos: PhotoT[], heatKey: string) {
   }, [photos, heatKey]);
 }
 
+/** Admin menolak foto dan meminta wasit mengirim ulang. */
+export async function requestResend(photoId: string, reason: string) {
+  await api(`/api/photos/${photoId}/resend`, { method: "POST", json: { reason } });
+  mutate((k) => typeof k === "string" && k.startsWith("/api/"));
+}
+
+function reasonOf(photo: PhotoT) {
+  const o = photo.ocr;
+  if (o?.status === "tidak_sesuai") return `Lembar yang terkirim: ${o.summary}`;
+  if (o?.status === "tidak_terbaca") return "Lembar juri tidak terbaca jelas";
+  return "Foto tidak sesuai dengan seri ini";
+}
+
 export function OcrChip({ photo, heatKey }: { photo?: PhotoT; heatKey: string }) {
   const [busy, setBusy] = useState(false);
   if (!photo) return null;
   const o = photo.ocr;
+  if (photo.rejected) {
+    return (
+      <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-ink-100 px-3 py-2 text-sm text-ink-600 ring-1 ring-ink-200">
+        <span className="font-semibold">⟳ Ditolak {photo.rejectedBy ? `oleh ${photo.rejectedBy}` : ""} · menunggu foto ulang dari wasit</span>
+        <button
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            await api(`/api/photos/${photo._id}/resend`, { method: "DELETE" }).catch(() => {});
+            setBusy(false);
+            mutate((k) => typeof k === "string" && k.startsWith("/api/"));
+          }}
+          className="ml-auto rounded-lg bg-white px-2 py-0.5 text-xs font-semibold ring-1 ring-ink-200 hover:bg-ink-50"
+        >
+          Batalkan
+        </button>
+      </div>
+    );
+  }
   const recheck = async () => {
     setBusy(true);
     await api(`/api/photos/${photo._id}/check`, { method: "POST" }).catch(() => {});
@@ -55,9 +87,23 @@ export function OcrChip({ photo, heatKey }: { photo?: PhotoT; heatKey: string })
     <div className={`mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-sm ring-1 ${style}`}>
       <span className="font-semibold">{label}</span>
       {o && !busy && <span className="min-w-0 flex-1 truncate opacity-80">Terbaca: {o.summary}</span>}
-      <button onClick={recheck} disabled={busy} className="ml-auto rounded-lg bg-white/70 px-2 py-0.5 text-xs font-semibold ring-1 ring-current/20 hover:bg-white">
-        Baca ulang
-      </button>
+      <div className="ml-auto flex gap-1.5">
+        <button onClick={recheck} disabled={busy} className="rounded-lg bg-white/70 px-2 py-0.5 text-xs font-semibold ring-1 ring-current/20 hover:bg-white">
+          Baca ulang
+        </button>
+        <button
+          disabled={busy}
+          onClick={async () => {
+            if (!confirm("Tolak foto ini dan minta wasit mengirim ulang foto seri ini?")) return;
+            setBusy(true);
+            await requestResend(photo._id, reasonOf(photo)).catch((e) => alert((e as Error).message));
+            setBusy(false);
+          }}
+          className="rounded-lg bg-red-600 px-2 py-0.5 text-xs font-semibold text-white hover:bg-red-700"
+        >
+          Minta kirim ulang
+        </button>
+      </div>
     </div>
   );
 }
@@ -79,7 +125,7 @@ export function OcrMismatchPopup({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const bad = useMemo(
-    () => photos.findIndex((p) => p.ocr?.status === "tidak_sesuai" && !p.ocr.dismissed && !closed.has(p._id)),
+    () => photos.findIndex((p) => !p.rejected && p.ocr?.status === "tidak_sesuai" && !p.ocr.dismissed && !closed.has(p._id)),
     [photos, closed]
   );
   useEffect(() => setErr(""), [bad]);
@@ -127,6 +173,13 @@ export function OcrMismatchPopup({
           {err && <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}
         </div>
         <div className="flex flex-wrap gap-2 border-t border-ink-100 bg-ink-50 px-5 py-3">
+          <button
+            disabled={busy}
+            onClick={() => act(() => requestResend(p._id, reasonOf(p)))}
+            className="w-full rounded-xl bg-red-600 px-3 py-2.5 font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+          >
+            ⟳ Minta wasit kirim ulang foto
+          </button>
           {o.suggestedHeatId && (
             <button
               disabled={busy}

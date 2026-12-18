@@ -199,7 +199,7 @@ async function readTexts(photo: PhotoDoc, origin: string): Promise<{ texts: stri
 export function ocrWarnOf(heatId: string) {
   return all("photos").filter((p) => {
     const o = (p as PhotoDoc & { ocr?: OcrResult }).ocr;
-    return p.heatId === heatId && o?.status === "tidak_sesuai" && !o.dismissed;
+    return p.heatId === heatId && !p.rejected && o?.status === "tidak_sesuai" && !o.dismissed;
   }).length;
 }
 

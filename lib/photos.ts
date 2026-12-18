@@ -32,7 +32,7 @@ export async function readPhoto(filename: string): Promise<{ url: string } | nul
 /** Hitung ulang jumlah foto, thumbnail, dan foto terakhir sebuah seri. */
 export function photoSummary(heatId: string): Partial<HeatDoc> {
   const photos = all("photos")
-    .filter((p) => p.heatId === heatId)
+    .filter((p) => p.heatId === heatId && !p.rejected)
     .sort((a, b) => (a.uploadedAt < b.uploadedAt ? -1 : 1));
   const last = photos[photos.length - 1];
   const heat = get("heats", heatId);

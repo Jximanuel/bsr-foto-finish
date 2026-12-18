@@ -155,6 +155,7 @@ function HeatCard({ h, me, now }: { h: HeatT; me?: string; now: number }) {
           <StatusBadge status={h.status} late={late} />
           {isNew && <span className="rounded-full bg-track-600 px-2 py-0.5 text-xs font-bold text-white">Baru</span>}
           {h.extraPhoto && h.status === "pending" && <span className="rounded-full bg-orange-500 px-2 py-0.5 text-xs font-bold text-white">Foto tambahan</span>}
+          {h.resendRequest && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">⟳ Menunggu foto ulang</span>}
           {(h.ocrWarn ?? 0) > 0 && <span className="rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">⚠ Data tidak sesuai</span>}
           {viewing && <span className="rounded-full bg-violet-600 px-2 py-0.5 text-xs font-bold text-white">Sedang dicek {viewing}</span>}
         </div>

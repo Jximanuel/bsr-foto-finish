@@ -43,6 +43,7 @@ export default function WasitHeatPage({ params }: { params: Promise<{ id: string
   const { heat, event, entries, photos } = data;
   const label = heatLabel(heat);
   const uploading = myQueue.length > 0;
+  const okCount = photos.filter((p) => !p.rejected).length;
 
   async function onFiles(files: FileList | null) {
     if (!files?.length) return;
@@ -87,8 +88,12 @@ export default function WasitHeatPage({ params }: { params: Promise<{ id: string
             {photos.map((p) => (
               <a key={p._id} href={p.url} target="_blank" className="relative block aspect-square overflow-hidden rounded-lg bg-ink-100">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={p.url} alt="" className="h-full w-full object-cover" loading="lazy" />
-                <span className="absolute bottom-1 right-1 rounded bg-emerald-600 px-1.5 text-xs font-semibold text-white">✓</span>
+                <img src={p.url} alt="" className={`h-full w-full object-cover ${p.rejected ? "opacity-40 grayscale" : ""}`} loading="lazy" />
+                {p.rejected ? (
+                  <span className="absolute inset-x-1 bottom-1 rounded bg-red-600 px-1.5 text-center text-xs font-semibold text-white">Ditolak</span>
+                ) : (
+                  <span className="absolute bottom-1 right-1 rounded bg-emerald-600 px-1.5 text-xs font-semibold text-white">✓</span>
+                )}
               </a>
             ))}
             {myQueue.map((q) => (
@@ -110,7 +115,7 @@ export default function WasitHeatPage({ params }: { params: Promise<{ id: string
             ))}
           </div>
         )}
-        {photos.length === 0 && !uploading && (
+        {okCount === 0 && !uploading && photos.length === 0 && (
           <p className="mt-3 rounded-lg bg-ink-50 px-3 py-2 text-center text-ink-500">Belum ada foto untuk seri ini</p>
         )}
       </section>
@@ -133,8 +138,8 @@ export default function WasitHeatPage({ params }: { params: Promise<{ id: string
       <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-lg border-t border-ink-100 bg-white/95 px-4 pb-4 pt-3 backdrop-blur">
         {uploading ? (
           <div className="mb-2 rounded-lg bg-ink-800 px-3 py-2 text-center font-semibold text-white">Mengirim foto… (otomatis dikirim ulang bila sinyal putus)</div>
-        ) : justSent || photos.length > 0 ? (
-          <div className="mb-2 rounded-lg bg-emerald-600 px-3 py-2 text-center font-semibold text-white">Foto terkirim ✓ ({photos.length})</div>
+        ) : justSent || okCount > 0 ? (
+          <div className="mb-2 rounded-lg bg-emerald-600 px-3 py-2 text-center font-semibold text-white">Foto terkirim ✓ ({okCount})</div>
         ) : null}
         <div className="flex gap-2">
           <button onClick={() => router.push("/wasit")} className="flex-1 rounded-xl border-2 border-ink-200 py-4 font-display text-xl font-bold uppercase tracking-wide text-ink-700">
