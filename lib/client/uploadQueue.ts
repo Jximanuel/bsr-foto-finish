@@ -1,7 +1,7 @@
 "use client";
 /**
  * Antrean unggah foto di HP wasit.
- * Foto dikompres (maks. 1600 px), disimpan di IndexedDB, lalu diunggah.
+ * Foto dikompres (maks. 1280 px, ±250 KB), disimpan di IndexedDB, lalu diunggah.
  * Gagal / offline => tetap di antrean dan dikirim ulang otomatis.
  */
 import imageCompression from "browser-image-compression";
@@ -107,19 +107,40 @@ async function dims(blob: Blob): Promise<{ width?: number; height?: number }> {
   }
 }
 
+/** Ukuran foto yang disimpan: cukup untuk membaca nomor dada & urutan finish, hemat penyimpanan. */
+const MAX_SIDE = 1280;
+const TARGET_MB = 0.25;
+
+/** Cadangan bila pustaka kompres gagal: kecilkan lewat canvas. */
+async function shrinkWithCanvas(file: Blob): Promise<Blob | null> {
+  try {
+    const bmp = await createImageBitmap(file);
+    const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * k);
+    canvas.height = Math.round(bmp.height * k);
+    canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close();
+    return await new Promise((r) => canvas.toBlob((b) => r(b), "image/jpeg", 0.72));
+  } catch {
+    return null;
+  }
+}
+
 export async function enqueuePhoto(heatId: string, heatLabel: string, file: File) {
   await init();
   let blob: Blob = file;
   try {
     blob = await imageCompression(file, {
-      maxWidthOrHeight: 1600,
-      maxSizeMB: 1.2,
+      maxWidthOrHeight: MAX_SIDE,
+      maxSizeMB: TARGET_MB,
       useWebWorker: true,
-      initialQuality: 0.85,
+      initialQuality: 0.75,
       fileType: "image/jpeg",
     });
   } catch (e) {
-    console.warn("Kompres gagal, unggah file asli", e);
+    console.warn("Kompres gagal, coba canvas", e);
+    blob = (await shrinkWithCanvas(file)) ?? file;
   }
   const d = await dims(blob);
   const item: QueueItem = { id: uuid(), heatId, heatLabel, blob, ...d, createdAt: Date.now() };

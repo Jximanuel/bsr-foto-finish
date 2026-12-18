@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 type Ctx = { params: Promise<{ id: string }> };
 
-const MAX_BYTES = 4 * 1024 * 1024; // batas body Vercel 4,5 MB; HP sudah mengecilkan foto ke ≤1600 px
+const MAX_BYTES = 4 * 1024 * 1024; // batas body Vercel 4,5 MB; HP sudah mengecilkan foto ke ≤1280 px, ±250 KB
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic" };
 
 export const POST = handler(async (req: Request, { params }: Ctx) => {

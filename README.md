@@ -16,7 +16,7 @@ admin ◄──realtime───────┘   │            Firestore `live
 - Next.js 15 (App Router) + TypeScript + Tailwind CSS 4
 - Firebase: Firestore (data) + Storage (foto) lewat Firebase Admin di server; browser hanya membaca koleksi `live`
 - Login PIN per peran (cookie JWT), dibatasi 8 kali salah / 10 menit per IP
-- Foto dikecilkan di HP (≤1600 px), antrean unggah offline (IndexedDB) dengan kirim ulang otomatis
+- Foto dikecilkan di HP sebelum diunggah (≤1280 px, ±250 KB JPEG), antrean unggah offline (IndexedDB) dengan kirim ulang otomatis
 
 ## Menjalankan lokal
 ```bash
