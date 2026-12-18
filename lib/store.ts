@@ -229,7 +229,7 @@ export async function logsOf(heatId: string, limit = 100): Promise<LogDoc[]> {
 
 /** Hapus permanen semua data (hanya untuk skrip impor ulang). */
 export async function wipeAll() {
-  for (const coll of [...COLLS, "logs", "live"]) {
+  for (const coll of [...COLLS, "logs", "live", "photoData"]) {
     const ref = db().collection(coll);
     for (;;) {
       const snap = await ref.limit(400).get();
