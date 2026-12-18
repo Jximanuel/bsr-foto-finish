@@ -44,6 +44,7 @@ export interface HeatDoc {
   baganSeri?: number | null;
   baganError?: string | null;
   baganSyncedAt?: string | null;
+  ocrWarn?: number;
 }
 export interface EntryDoc {
   _id: string;
@@ -72,6 +73,7 @@ export interface PhotoDoc {
   clientId?: string | null;
   uploadedBy: string;
   uploadedAt: string;
+  ocr?: Record<string, unknown> | null;
 }
 export interface LogDoc {
   _id: string;

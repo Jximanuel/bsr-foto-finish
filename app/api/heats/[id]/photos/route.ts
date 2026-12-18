@@ -1,13 +1,14 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { randomUUID } from "crypto";
 import { handler, HttpError, isId, requireSession } from "@/lib/api";
 import { addLog, all, create, get } from "@/lib/store";
 import { emit } from "@/lib/bus";
 import { refreshHeatPhotos, savePhotoFile } from "@/lib/photos";
 import { shrinkPhoto } from "@/lib/shrink";
+import { checkPhoto } from "@/lib/ocr";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 60;
 type Ctx = { params: Promise<{ id: string }> };
 
 const MAX_BYTES = 4 * 1024 * 1024; // batas body Vercel 4,5 MB; HP sudah mengecilkan foto ke ≤1280 px, ±250 KB
@@ -66,5 +67,8 @@ export const POST = handler(async (req: Request, { params }: Ctx) => {
 
   const label = `Acara ${heat.eventNo} · ${heat.eventName} · Seri ${heat.heatNo}/${heat.heatTotal}`;
   await emit({ type: "photo.added", heatId: id, by: s.name, label }, { type: "heat.updated", heatId: id, status: "pending", by: s.name });
+  // Setelah balasan terkirim: model ML membaca lembar juri dan mengecek kesesuaian seri.
+  const origin = new URL(req.url).origin;
+  after(() => checkPhoto(photoId, origin).catch((e) => console.warn("[ocr]", (e as Error).message)));
   return NextResponse.json({ photo: { ...photo, _id: photoId }, count: all("photos").filter((p) => p.heatId === id).length });
 });

@@ -31,6 +31,8 @@ export interface HeatT {
   extraPhoto?: boolean;
   baganError?: string;
   baganSyncedAt?: string;
+  /** Jumlah foto yang terbaca tidak sesuai dengan seri ini (belum diabaikan) */
+  ocrWarn?: number;
 }
 
 export interface EntryT {
@@ -56,6 +58,24 @@ export interface PhotoT {
   height?: number;
   uploadedBy?: string;
   uploadedAt: string;
+  ocr?: OcrT;
+}
+
+/** Hasil model ML pembaca Lembar Juri Finish */
+export interface OcrT {
+  status: "cocok" | "tidak_sesuai" | "tidak_terbaca" | "gagal";
+  summary: string;
+  readAcara: number | null;
+  readSeri: number | null;
+  readSeriTotal: number | null;
+  readEventName: string | null;
+  bibsMatched: number;
+  namesMatched: number;
+  suggestedHeatId: string | null;
+  suggestedLabel: string | null;
+  checkedAt: string;
+  dismissed?: boolean;
+  error?: string;
 }
 
 export interface LogT {

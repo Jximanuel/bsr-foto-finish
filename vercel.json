@@ -1,1 +1,10 @@
-{ "regions": ["sin1"] }
+{
+  "regions": ["sin1"],
+  "functions": {
+    "api/ocr.py": {
+      "maxDuration": 60,
+      "memory": 2048,
+      "excludeFiles": "{.next,.git,node_modules,public,app,components,lib,scripts,data,supabase}/**"
+    }
+  }
+}

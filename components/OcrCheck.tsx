@@ -1,0 +1,160 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { mutate } from "swr";
+import { api } from "@/lib/client/fetcher";
+import type { HeatT, PhotoT } from "@/lib/client/types";
+
+const started = new Set<string>();
+
+/** Foto yang belum diperiksa model ML (mis. pemeriksaan otomatis saat unggah gagal) diperiksa dari layar admin. */
+function useAutoCheck(photos: PhotoT[], heatKey: string) {
+  useEffect(() => {
+    const todo = photos.filter((p) => !p.ocr && !started.has(p._id) && Date.now() - Date.parse(p.uploadedAt) > 45_000);
+    if (!todo.length) return;
+    todo.forEach((p) => started.add(p._id));
+    (async () => {
+      for (const p of todo) {
+        await api(`/api/photos/${p._id}/check`, { method: "POST" }).catch(() => {});
+      }
+      mutate(heatKey);
+    })();
+  }, [photos, heatKey]);
+}
+
+export function OcrChip({ photo, heatKey }: { photo?: PhotoT; heatKey: string }) {
+  const [busy, setBusy] = useState(false);
+  if (!photo) return null;
+  const o = photo.ocr;
+  const recheck = async () => {
+    setBusy(true);
+    await api(`/api/photos/${photo._id}/check`, { method: "POST" }).catch(() => {});
+    setBusy(false);
+    mutate(heatKey);
+  };
+  const style =
+    !o || busy
+      ? "bg-ink-50 text-ink-500 ring-ink-100"
+      : o.status === "cocok"
+        ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
+        : o.status === "tidak_sesuai" && !o.dismissed
+          ? "bg-red-50 text-red-800 ring-red-200"
+          : "bg-amber-50 text-amber-800 ring-amber-200";
+  const label =
+    !o || busy
+      ? "Membaca lembar juri…"
+      : o.status === "cocok"
+        ? "✓ Lembar cocok dengan seri ini"
+        : o.status === "tidak_sesuai"
+          ? o.dismissed
+            ? "Tidak sesuai (diabaikan admin)"
+            : "⚠ Data tidak sesuai"
+          : o.status === "tidak_terbaca"
+            ? "Lembar tidak terbaca jelas"
+            : "Pemeriksaan otomatis gagal";
+  return (
+    <div className={`mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-3 py-2 text-sm ring-1 ${style}`}>
+      <span className="font-semibold">{label}</span>
+      {o && !busy && <span className="min-w-0 flex-1 truncate opacity-80">Terbaca: {o.summary}</span>}
+      <button onClick={recheck} disabled={busy} className="ml-auto rounded-lg bg-white/70 px-2 py-0.5 text-xs font-semibold ring-1 ring-current/20 hover:bg-white">
+        Baca ulang
+      </button>
+    </div>
+  );
+}
+
+/** Popup "Data tidak sesuai" bila model ML membaca acara/seri/peserta yang berbeda dari seri ini. */
+export function OcrMismatchPopup({
+  heat,
+  photos,
+  heatKey,
+  showPhoto,
+}: {
+  heat: HeatT;
+  photos: PhotoT[];
+  heatKey: string;
+  showPhoto: (index: number) => void;
+}) {
+  useAutoCheck(photos, heatKey);
+  const [closed, setClosed] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const bad = useMemo(
+    () => photos.findIndex((p) => p.ocr?.status === "tidak_sesuai" && !p.ocr.dismissed && !closed.has(p._id)),
+    [photos, closed]
+  );
+  useEffect(() => setErr(""), [bad]);
+  if (bad < 0) return null;
+  const p = photos[bad];
+  const o = p.ocr!;
+  const close = () => setClosed((s) => new Set(s).add(p._id));
+
+  async function act(fn: () => Promise<unknown>) {
+    setBusy(true);
+    setErr("");
+    try {
+      await fn();
+      mutate(heatKey);
+      mutate((k) => typeof k === "string" && k.startsWith("/api/heats"));
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink-950/60 p-4" role="dialog" aria-modal="true">
+      <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="bg-red-600 px-5 py-3 text-white">
+          <div className="font-display text-2xl font-bold uppercase tracking-wide">⚠ Data tidak sesuai</div>
+          <div className="text-sm text-red-100">Foto {bad + 1} dari {photos.length} · dikirim {p.uploadedBy ?? "wasit"}</div>
+        </div>
+        <div className="space-y-3 px-5 py-4">
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-ink-400">Dikirim ke</div>
+            <div className="font-semibold">Acara {heat.eventNo} · {heat.eventName} · Seri {heat.heatNo}/{heat.heatTotal}</div>
+          </div>
+          <div>
+            <div className="text-xs font-semibold uppercase tracking-wider text-ink-400">Terbaca di lembar juri</div>
+            <div className="font-semibold text-red-700">{o.summary}</div>
+          </div>
+          {o.suggestedLabel && (
+            <div className="rounded-xl bg-emerald-50 px-3 py-2 ring-1 ring-emerald-200">
+              <div className="text-xs font-semibold uppercase tracking-wider text-emerald-700">Lebih cocok dengan</div>
+              <div className="font-bold text-emerald-900">{o.suggestedLabel}</div>
+            </div>
+          )}
+          {err && <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{err}</div>}
+        </div>
+        <div className="flex flex-wrap gap-2 border-t border-ink-100 bg-ink-50 px-5 py-3">
+          {o.suggestedHeatId && (
+            <button
+              disabled={busy}
+              onClick={() => act(() => api(`/api/photos/${p._id}`, { method: "PATCH", json: { heatId: o.suggestedHeatId } }))}
+              className="flex-1 rounded-xl bg-emerald-600 px-3 py-2.5 font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+            >
+              Pindahkan ke seri yang cocok
+            </button>
+          )}
+          <button
+            disabled={busy}
+            onClick={() => {
+              showPhoto(bad);
+              close();
+            }}
+            className="rounded-xl bg-white px-3 py-2.5 font-semibold ring-1 ring-ink-200 hover:bg-ink-100"
+          >
+            Lihat foto
+          </button>
+          <button
+            disabled={busy}
+            onClick={() => act(() => api(`/api/photos/${p._id}/check`, { method: "PATCH" }))}
+            className="rounded-xl bg-white px-3 py-2.5 font-semibold text-ink-600 ring-1 ring-ink-200 hover:bg-ink-100"
+          >
+            Abaikan, data benar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

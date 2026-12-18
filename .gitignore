@@ -14,3 +14,8 @@ serviceAccount*.json
 # Supabase CLI
 supabase/.temp
 supabase/.branches
+
+# Python
+__pycache__/
+*.pyc
+.venv/

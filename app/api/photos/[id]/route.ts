@@ -3,6 +3,7 @@ import { handler, HttpError, isId, requireSession } from "@/lib/api";
 import { addLog, get, put } from "@/lib/store";
 import { emit } from "@/lib/bus";
 import { refreshHeatPhotos } from "@/lib/photos";
+import { recheckPhoto, syncHeatWarn } from "@/lib/ocr";
 
 export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ id: string }> };
@@ -21,10 +22,12 @@ export const PATCH = handler(async (req: Request, { params }: Ctx) => {
   const from = get("heats", photo.heatId);
 
   await put("photos", id, { heatId });
+  await recheckPhoto(id); // cocokkan ulang hasil baca lembar dengan seri barunya
   const fromLabel = from ? `Acara ${from.eventNo} Seri ${from.heatNo}/${from.heatTotal}` : "?";
   const toLabel = `Acara ${to.eventNo} Seri ${to.heatNo}/${to.heatTotal}`;
   if (from) {
     await refreshHeatPhotos(from._id);
+    await syncHeatWarn(from._id);
     await addLog(from._id, s.name, "move_photo", `${photo.filename} dipindah ke ${toLabel}`);
   }
   const wasDone = to.status === "done";

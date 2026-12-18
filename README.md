@@ -41,6 +41,18 @@ Vercel tidak menjalankan proses latar, jadi sinkron dengan Bagan dipicu oleh bro
 (`POST /api/bagan/sync?tick=1` dari layar admin tiap 30 detik, dikunci di database supaya tidak dobel). Waktu yang disimpan admin
 langsung dikirim saat tombol simpan ditekan; bila Bagan tidak terjangkau, baris ditandai kuning dan dikirim ulang otomatis.
 
+## Cek otomatis Lembar Juri Finish (machine learning, Python)
+Setiap foto yang diunggah wasit dibaca oleh model ML di `api/ocr.py` (fungsi Python di Vercel):
+RapidOCR dengan model deep learning PaddleOCR PP-OCRv3 (DBNet menemukan teks, CRNN membacanya),
+dijalankan di CPU dengan ONNX Runtime. Server Next.js (`lib/ocr.ts`) lalu mencocokkan teks itu dengan data:
+**Acara N**, **Seri X/Y**, nama acara, nomor dada, dan nama peserta, lalu memberi skor ke setiap seri.
+Jika seri lain jauh lebih cocok daripada seri tujuan foto, admin melihat popup **Data tidak sesuai**
+dengan pilihan *Pindahkan ke seri yang cocok*, *Lihat foto*, atau *Abaikan, data benar*;
+kartu antrian juga diberi tanda merah. Wasit tidak melihat apa pun (tetap hanya memotret).
+
+Lokal: `python -m venv .venv && .venv/bin/pip install -r requirements.txt`, lalu
+`.venv/bin/python scripts/ocr-dev.py` dan isi `OCR_URL=http://127.0.0.1:5328/api/ocr` di `.env.local`.
+
 ## Data
 - Peserta, lintasan, seri, klub, tim estafet & jadwal final: dari Bagan.
 - Jam ± tiap seri: dari Lembar Juri Finish (PDF), disimpan di `data/jadwal-seri.json` (kunci `acara-seri`).

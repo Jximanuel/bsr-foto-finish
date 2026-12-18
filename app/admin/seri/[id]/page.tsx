@@ -7,6 +7,7 @@ import { useLive } from "@/lib/client/live";
 import { api } from "@/lib/client/fetcher";
 import type { EventT, HeatDetail, HeatT, Me } from "@/lib/client/types";
 import { PhotoViewer } from "@/components/PhotoViewer";
+import { OcrChip, OcrMismatchPopup } from "@/components/OcrCheck";
 import { StatusBadge, Spinner } from "@/components/ui";
 import { TimeInput } from "@/components/TimeInput";
 import { BaganStatus } from "@/components/BaganStatus";
@@ -123,6 +124,7 @@ export default function AdminHeatPage({ params }: { params: Promise<{ id: string
 
   return (
     <main className="mx-auto max-w-[1600px] px-5 py-4">
+      <OcrMismatchPopup heat={heat} photos={photos} heatKey={key} showPhoto={setPhotoIdx} />
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <Link href="/admin" className="rounded-xl bg-white px-3 py-1.5 font-medium shadow-sm ring-1 ring-ink-100 hover:bg-ink-50">
           ← Antrian <kbd className="ml-1 text-xs text-ink-400">Esc</kbd>
@@ -157,6 +159,7 @@ export default function AdminHeatPage({ params }: { params: Promise<{ id: string
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <section>
           <PhotoViewer photos={photos} index={Math.min(photoIdx, Math.max(0, photos.length - 1))} setIndex={setPhotoIdx} fullscreen={fullscreen} setFullscreen={setFullscreen} />
+          {photos.length > 0 && <OcrChip photo={photos[Math.min(photoIdx, photos.length - 1)]} heatKey={key} />}
           {photos.length > 0 && <MovePhoto photoId={photos[Math.min(photoIdx, photos.length - 1)]._id} currentHeatId={id} />}
           <p className="mt-2 text-sm text-ink-500">
             Pintasan: <kbd>←</kbd>/<kbd>→</kbd> ganti foto · <kbd>S</kbd> tandai selesai · <kbd>Esc</kbd> kembali
