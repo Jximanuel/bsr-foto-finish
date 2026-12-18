@@ -1,23 +1,16 @@
 import { NextResponse } from "next/server";
 import { COOKIE, signSession } from "@/lib/auth";
 import { ADMIN_NAMES, WASIT_NAMES } from "@/lib/constants";
-import { db } from "@/lib/firebase";
+import { rpc } from "@/lib/supa";
 
 const WINDOW_MS = 10 * 60_000;
 const MAX_FAIL = 8;
 
-/** Batasi tebak PIN: maks. 8 kali salah per IP per 10 menit (tercatat di Firestore, berlaku di semua instance). */
+/** Batasi tebak PIN: maks. 8 kali salah per IP per 10 menit (tercatat di database, berlaku di semua instance). */
 async function failGate(ip: string, failed: boolean): Promise<boolean> {
   try {
-    const ref = db().collection("meta").doc(`login-${ip.replace(/[^\w.:-]/g, "_").slice(0, 80)}`);
-    return await db().runTransaction(async (tx) => {
-      const now = Date.now();
-      const cur = (await tx.get(ref)).data() as { n?: number; since?: number } | undefined;
-      const fresh = !cur?.since || now - cur.since > WINDOW_MS;
-      const n = fresh ? 0 : cur?.n ?? 0;
-      if (failed) tx.set(ref, { n: n + 1, since: fresh ? now : cur!.since });
-      return n < MAX_FAIL;
-    });
+    const key = `login-${ip.replace(/[^\w.:-]/g, "_").slice(0, 80)}`;
+    return await rpc<boolean>("login_gate", { p_key: key, p_failed: failed, p_window_ms: WINDOW_MS, p_max: MAX_FAIL });
   } catch {
     return true;
   }

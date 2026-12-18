@@ -1,9 +1,9 @@
 /**
- * Sinyal realtime: tiap perubahan ditulis sebagai dokumen kecil di koleksi `live` Firestore.
- * Browser mendengarkan koleksi ini (onSnapshot) lalu memuat ulang data dari API.
+ * Sinyal realtime: tiap perubahan ditulis sebagai baris kecil di tabel `live` (Supabase Realtime).
+ * Browser mendengarkan tabel ini lalu memuat ulang data dari API.
  * Isinya hanya id seri, jenis perubahan, dan nama petugas (tanpa data atlet).
  */
-import { db } from "./firebase";
+import { sb } from "./supa";
 
 export type BusEvent =
   | { type: "heat.updated"; heatId: string; status?: string; by?: string }
@@ -12,12 +12,10 @@ export type BusEvent =
 
 export async function emit(...evs: BusEvent[]) {
   if (!evs.length) return;
-  const at = Date.now();
-  const b = db().batch();
-  evs.forEach((ev, i) => b.set(db().collection("live").doc(), { ...ev, at: at + i }));
-  try {
-    await b.commit();
-  } catch (e) {
-    console.warn("[live] gagal kirim sinyal:", (e as Error).message);
+  const { error } = await sb().from("live").insert(evs.map((ev) => ({ ev })));
+  if (error) console.warn("[live] gagal kirim sinyal:", error.message);
+  // Bersihkan sinyal lama sesekali (tabel tetap kecil)
+  if (Math.random() < 0.02) {
+    await sb().from("live").delete().lt("at", new Date(Date.now() - 3600_000).toISOString());
   }
 }

@@ -4,7 +4,7 @@
  *  - Kirim: POST /api/hasil {entri:[]} → simpan waktu & KET. (header x-kode-admin)
  * Format entri mengikuti tombol "Simpan" di hasil-input.html.
  */
-import { db } from "./firebase";
+import { rpc, sb } from "./supa";
 import { addLog, all, entryKey, eventKey, fresh, get, heatKey, put, wipeAll, write, type Op } from "./store";
 import { emit, type BusEvent } from "./bus";
 import { parseTime, toBaganTime } from "./time";
@@ -350,34 +350,29 @@ async function doPush(heatId: string): Promise<{ ok: boolean; sent: number; erro
 
 /* ---------- Sinkron berkala tanpa proses latar (cocok untuk Vercel) ---------- */
 /**
- * Dipanggil oleh browser petugas yang sedang terbuka. Kunci di Firestore (meta/bagan) memastikan
+ * Dipanggil oleh browser petugas yang sedang terbuka. Kunci di database (take_lock) memastikan
  * hanya satu sinkron per BAGAN_SYNC_SECONDS walau banyak petugas dan banyak instance server.
  */
 export async function baganTick(): Promise<{ ran: boolean; error?: string }> {
   if (process.env.BAGAN_SYNC === "off") return { ran: false };
   const every = Number(process.env.BAGAN_SYNC_SECONDS || 20) * 1000;
-  const ref = db().collection("meta").doc("bagan");
   const now = Date.now();
   const mem = globalThis as unknown as { _baganNextAt?: number };
   if (mem._baganNextAt && mem._baganNextAt > now) return { ran: false };
-  const got = await db().runTransaction(async (tx) => {
-    const cur = (await tx.get(ref)).data() as { nextAt?: number } | undefined;
-    if (cur?.nextAt && cur.nextAt > now) return false;
-    tx.set(ref, { nextAt: now + every, startedAt: now }, { merge: true });
-    return true;
-  });
+  const got = await rpc<boolean>("take_lock", { p_name: "bagan", p_ms: every });
   mem._baganNextAt = now + every;
   if (!got) return { ran: false };
+  const setMeta = (data: Record<string, unknown>) => sb().from("meta").upsert({ id: "bagan", data, updated_at: new Date().toISOString() });
   try {
     await fresh(0);
     const ids = [...new Set(all("entries").filter((e) => e.baganPending).map((e) => e.heatId))];
     for (const id of ids) await pushHeatToBagan(id);
     const r = await syncFromBagan({ quiet: true });
-    if (r.changed || (Date.now() % 300_000) < every) await ref.set({ lastOkAt: Date.now(), lastChanged: r.changed, lastError: null }, { merge: true });
+    if (r.changed || Date.now() % 300_000 < every) await setMeta({ lastOkAt: Date.now(), lastChanged: r.changed, lastError: null });
     return { ran: true };
   } catch (e) {
     const error = (e as Error).message;
-    await ref.set({ lastError: error, lastErrorAt: Date.now() }, { merge: true });
+    await setMeta({ lastError: error, lastErrorAt: Date.now() });
     return { ran: true, error };
   }
 }

@@ -12,10 +12,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     if (!/^[\w.-]+$/.test(name) || name.includes("..")) throw new HttpError(400, "Nama file tidak valid");
     const f = await readPhoto(name);
     if (!f) throw new HttpError(404, "Foto tidak ditemukan");
-    if ("url" in f) return new Response(null, { status: 302, headers: { Location: f.url, "Cache-Control": "private, max-age=3600" } });
-    return new Response(new Uint8Array(f.data), {
-      headers: { "Content-Type": f.contentType, "Cache-Control": "private, max-age=31536000, immutable" },
-    });
+    return new Response(null, { status: 302, headers: { Location: f.url, "Cache-Control": "private, max-age=3600" } });
   } catch (e) {
     const status = e instanceof HttpError ? e.status : 500;
     return new Response((e as Error).message, { status });

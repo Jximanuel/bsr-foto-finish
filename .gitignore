@@ -10,3 +10,7 @@ firebase-debug.log
 *-service-account*.json
 serviceAccount*.json
 .firebase
+
+# Supabase CLI
+supabase/.temp
+supabase/.branches

@@ -1,9 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import useSWR, { mutate, type SWRConfiguration } from "swr";
-import { collection, onSnapshot, orderBy, query, where } from "firebase/firestore";
 import { fetcher } from "./fetcher";
-import { clientDb } from "./firebase";
+import { clientSb } from "./supabase";
 
 type Listener = (type: string, data: Record<string, unknown>) => void;
 
@@ -28,31 +27,28 @@ function refreshAll() {
   }, 200);
 }
 
-/** Dengarkan koleksi `live` di Firestore: tiap dokumen baru = ada perubahan → muat ulang data. */
+/** Dengarkan tabel `live` (Supabase Realtime): tiap baris baru = ada perubahan → muat ulang data. */
 function ensureStream() {
   if (started || typeof window === "undefined") return;
   started = true;
-  const fs = clientDb();
-  if (!fs) return; // tanpa konfigurasi Firebase: tetap jalan dengan polling
-  const since = Date.now() - 2000;
-  const q = query(collection(fs, "live"), where("at", ">", since), orderBy("at"));
-  onSnapshot(
-    q,
-    { includeMetadataChanges: true },
-    (snap) => {
-      setConnected(!snap.metadata.fromCache);
-      let any = false;
-      for (const ch of snap.docChanges()) {
-        if (ch.type !== "added" || seen.has(ch.doc.id)) continue;
-        seen.add(ch.doc.id);
-        const data = ch.doc.data() as Record<string, unknown>;
-        listeners.forEach((l) => l(String(data.type), data));
-        any = true;
-      }
-      if (any) refreshAll();
-    },
-    () => setConnected(false)
-  );
+  const sbc = clientSb();
+  if (!sbc) return; // tanpa konfigurasi Supabase: tetap jalan dengan polling
+  sbc
+    .channel("live")
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "live" }, (payload) => {
+      const row = payload.new as { id?: number; ev?: Record<string, unknown> };
+      const key = String(row.id ?? Math.random());
+      if (seen.has(key)) return;
+      seen.add(key);
+      const data = row.ev ?? {};
+      listeners.forEach((l) => l(String(data.type), data));
+      refreshAll();
+    })
+    .subscribe((status) => {
+      const ok = status === "SUBSCRIBED";
+      setConnected(ok);
+      if (ok) refreshAll(); // sambung ulang → ambil data terbaru
+    });
   window.addEventListener("online", refreshAll);
   document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && refreshAll());
 }

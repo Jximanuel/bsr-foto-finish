@@ -1,9 +1,0 @@
-rules_version = '2';
-service firebase.storage {
-  match /b/{bucket}/o {
-    // Foto finish hanya diakses lewat server (URL bertanda tangan untuk petugas yang login).
-    match /{allPaths=**} {
-      allow read, write: if false;
-    }
-  }
-}
