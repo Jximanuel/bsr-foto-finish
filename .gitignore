@@ -1,0 +1,12 @@
+node_modules
+.next
+.env*
+!.env.example
+uploads/
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+firebase-debug.log
+*-service-account*.json
+serviceAccount*.json
+.firebase

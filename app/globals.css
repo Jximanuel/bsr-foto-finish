@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-barlow), var(--font-inter), ui-sans-serif, sans-serif;
+
+  /* Merah-oranye lintasan atletik */
+  --color-track-50: #fff4ef;
+  --color-track-100: #ffe6da;
+  --color-track-200: #ffc9b0;
+  --color-track-300: #ffa47e;
+  --color-track-400: #f97c4c;
+  --color-track-500: #ee602d;
+  --color-track-600: #d84a1b;
+  --color-track-700: #b43a14;
+  --color-track-800: #8f2f14;
+  --color-track-900: #742915;
+
+  /* Biru dongker malam stadion */
+  --color-ink-50: #f3f5fa;
+  --color-ink-100: #e5e9f3;
+  --color-ink-200: #c9d1e4;
+  --color-ink-300: #9eabc9;
+  --color-ink-400: #6d7ea6;
+  --color-ink-500: #4b5d88;
+  --color-ink-600: #36466e;
+  --color-ink-700: #263559;
+  --color-ink-800: #172447;
+  --color-ink-900: #0d1733;
+  --color-ink-950: #070d22;
+}
+
+html { font-size: 16px; }
+body { background: var(--color-ink-50); color: var(--color-ink-900); -webkit-tap-highlight-color: transparent; }
+input, select, textarea, button { font-size: 16px; }
+kbd { font-family: var(--font-sans); font-size: 0.75em; border: 1px solid var(--color-ink-200); border-bottom-width: 2px; border-radius: 5px; padding: 0 0.35em; background: #fff; color: var(--color-ink-600); }
+
+/* Garis lintasan: dipakai sebagai aksen di header dan kartu */
+.lanes {
+  background-image: repeating-linear-gradient(90deg, var(--color-track-600) 0 46px, #fff 46px 48px);
+}
+.lane-lines {
+  background-image: repeating-linear-gradient(180deg, transparent 0 54px, rgb(255 255 255 / 0.09) 54px 56px);
+}
+.track-surface {
+  background:
+    radial-gradient(1200px 500px at 85% -10%, rgb(238 96 45 / 0.35), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgb(238 96 45 / 0.18), transparent 60%),
+    var(--color-ink-900);
+}
+.card { background: #fff; border: 1px solid var(--color-ink-100); border-radius: 1rem; box-shadow: 0 1px 2px rgb(13 23 51 / 0.04), 0 4px 16px -6px rgb(13 23 51 / 0.08); }
+
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+.card-in { animation: card-in 0.35s ease-out; }
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgb(238 96 45 / 0.55); }
+  100% { box-shadow: 0 0 0 12px rgb(238 96 45 / 0); }
+}
+.pulse-ring { animation: pulse-ring 1.4s ease-out infinite; }
+
+.tabular { font-variant-numeric: tabular-nums; }

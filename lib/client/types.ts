@@ -1,0 +1,81 @@
+import type { HeatStatus } from "@/lib/constants";
+
+export interface EventT {
+  _id: string;
+  no: number;
+  name: string;
+  round: string;
+  type: "individu" | "estafet";
+  scheduled: string;
+  counts?: { no_photo: number; pending: number; done: number; total: number };
+}
+
+export interface HeatT {
+  _id: string;
+  eventId: string;
+  eventNo: number;
+  eventName: string;
+  round: string;
+  heatNo: number;
+  heatTotal: number;
+  scheduled: string;
+  status: HeatStatus;
+  doneBy?: string;
+  doneAt?: string;
+  viewingBy?: string;
+  viewingAt?: string;
+  photoCount: number;
+  lastPhotoAt?: string;
+  lastPhotoBy?: string;
+  thumbUrl?: string;
+  extraPhoto?: boolean;
+  baganError?: string;
+  baganSyncedAt?: string;
+}
+
+export interface EntryT {
+  _id: string;
+  heatId: string;
+  lane?: number;
+  bib: string;
+  name: string;
+  club: string;
+  teamMembers?: { bib: string; name: string }[];
+  timeCs?: number;
+  timeRaw?: string;
+  remark?: "DNS" | "DNF" | "DQ" | null;
+  rank?: number;
+  baganPending?: boolean;
+}
+
+export interface PhotoT {
+  _id: string;
+  heatId: string;
+  url: string;
+  width?: number;
+  height?: number;
+  uploadedBy?: string;
+  uploadedAt: string;
+}
+
+export interface LogT {
+  _id: string;
+  actor: string;
+  action: string;
+  detail: string;
+  at: string;
+}
+
+export interface HeatDetail {
+  heat: HeatT;
+  event: EventT;
+  entries: EntryT[];
+  photos: PhotoT[];
+  logs: LogT[];
+  siblings: { _id: string; heatNo: number; status: HeatStatus }[];
+}
+
+export interface Me {
+  role: "wasit" | "admin";
+  name: string;
+}

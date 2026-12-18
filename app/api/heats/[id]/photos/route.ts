@@ -1,0 +1,64 @@
+import { NextResponse } from "next/server";
+import { randomUUID } from "crypto";
+import { handler, HttpError, isId, requireSession } from "@/lib/api";
+import { addLog, all, create, get } from "@/lib/store";
+import { emit } from "@/lib/bus";
+import { refreshHeatPhotos, savePhotoFile } from "@/lib/photos";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 30;
+type Ctx = { params: Promise<{ id: string }> };
+
+const MAX_BYTES = 4 * 1024 * 1024; // batas body Vercel 4,5 MB; HP sudah mengecilkan foto ke ≤1600 px
+const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/heic": "heic" };
+
+export const POST = handler(async (req: Request, { params }: Ctx) => {
+  const s = await requireSession();
+  const { id } = await params;
+  const heat = isId(id) ? get("heats", id) : undefined;
+  if (!heat) throw new HttpError(404, "Seri tidak ditemukan");
+
+  const form = await req.formData();
+  const file = form.get("file");
+  if (!(file instanceof File)) throw new HttpError(400, "File foto tidak ada");
+  if (file.size > MAX_BYTES) throw new HttpError(413, "Foto terlalu besar (maks. 4 MB)");
+  const ext = EXT[file.type];
+  if (!ext) throw new HttpError(415, "Format foto tidak didukung");
+  const clientId = String(form.get("clientId") ?? "").replace(/[^\w-]/g, "").slice(0, 64) || null;
+  const photoId = clientId ? `c-${clientId}` : `p-${randomUUID()}`;
+
+  // Unggah ulang dari antrean offline: jangan simpan dobel.
+  const dup = get("photos", photoId);
+  if (dup) return NextResponse.json({ photo: dup, duplicate: true });
+
+  const filename = `${heat.eventNo}-${heat.heatNo}-${Date.now()}-${randomUUID().slice(0, 8)}.${ext}`;
+  await savePhotoFile(filename, Buffer.from(await file.arrayBuffer()), file.type);
+
+  const photo = {
+    heatId: id,
+    url: `/api/files/${filename}`,
+    filename,
+    width: Number(form.get("width")) || null,
+    height: Number(form.get("height")) || null,
+    size: file.size,
+    clientId,
+    uploadedBy: s.name,
+    uploadedAt: new Date().toISOString(),
+  };
+  if (!(await create("photos", photoId, photo))) {
+    return NextResponse.json({ photo: get("photos", photoId) ?? { ...photo, _id: photoId }, duplicate: true });
+  }
+
+  const wasDone = heat.status === "done";
+  await refreshHeatPhotos(id, {
+    status: "pending",
+    lastPhotoAt: photo.uploadedAt,
+    lastPhotoBy: s.name,
+    ...(wasDone ? { extraPhoto: true, doneBy: null, doneAt: null } : {}),
+  });
+  await addLog(id, s.name, "upload", wasDone ? `${filename} (foto tambahan)` : filename);
+
+  const label = `Acara ${heat.eventNo} · ${heat.eventName} · Seri ${heat.heatNo}/${heat.heatTotal}`;
+  await emit({ type: "photo.added", heatId: id, by: s.name, label }, { type: "heat.updated", heatId: id, status: "pending", by: s.name });
+  return NextResponse.json({ photo: { ...photo, _id: photoId }, count: all("photos").filter((p) => p.heatId === id).length });
+});
