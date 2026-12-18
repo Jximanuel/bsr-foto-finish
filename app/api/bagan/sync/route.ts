@@ -11,7 +11,7 @@ const pendingCount = () => all("entries").filter((e) => e.baganPending).length;
 /**
  * POST            → admin: kirim ulang semua yang tertunda lalu tarik data terbaru dari Bagan sekarang.
  * POST ?tick=1    → dipanggil otomatis oleh browser yang terbuka (tiap ±15 dtk); hanya jalan jika
- *                   sinkron terakhir sudah lewat BAGAN_SYNC_SECONDS (dikunci di Firestore, jadi tidak dobel).
+ *                   sinkron terakhir sudah lewat BAGAN_SYNC_SECONDS (dikunci di database, jadi tidak dobel).
  */
 export const POST = handler(async (req: Request) => {
   const tick = new URL(req.url).searchParams.has("tick");

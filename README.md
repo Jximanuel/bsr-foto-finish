@@ -5,38 +5,40 @@ mengisi waktu & KET. (DNS/DNF/DQ), lalu menandai seri selesai. Waktu yang disimp
 **Bagan BSR** (`https://bagan-bsr.vercel.app`), dan perubahan di Bagan ikut muncul di sini.
 
 ```
-HP wasit ──foto──► Next.js (Vercel) ──► Firebase Storage (file foto)
-                        │   ▲            Firestore (seri, peserta, status, log)
-admin ◄──realtime───────┘   │            Firestore `live` (sinyal realtime ke browser)
+HP wasit ──foto──► Next.js (Vercel sin1) ──► Supabase Storage (file foto, bucket privat)
+                        │   ▲                Supabase Postgres (seri, peserta, status, log)
+admin ◄──realtime───────┘   │                Supabase Realtime tabel `live` (sinyal ke browser)
                             └──waktu & KET.──► Bagan BSR (POST /api/hasil)
                             ◄──peserta, seri, finalis── Bagan BSR (GET /api/hasil)
 ```
 
 ## Teknologi
 - Next.js 15 (App Router) + TypeScript + Tailwind CSS 4
-- Firebase: Firestore (data) + Storage (foto) lewat Firebase Admin di server; browser hanya membaca koleksi `live`
+- Supabase (Singapura): Postgres (data) + Storage (foto) lewat kunci service role di server; browser hanya mendengarkan tabel `live`
 - Login PIN per peran (cookie JWT), dibatasi 8 kali salah / 10 menit per IP
 - Foto dikecilkan dua kali: di browser sebelum diunggah dan di server (sharp) sebelum disimpan (≤1280 px JPEG), antrean unggah offline (IndexedDB) dengan kirim ulang otomatis
 
 ## Menjalankan lokal
 ```bash
 npm install
-cp .env.example .env.local   # isi semua nilai (lihat bagian Firebase)
-npm run seed:bagan           # impor 36 acara / 185 seri dari Bagan ke Firestore
+cp .env.example .env.local   # isi semua nilai (lihat bagian Supabase)
+npm run seed:bagan           # impor 36 acara / 185 seri dari Bagan ke Supabase
 npm run dev                  # http://localhost:3000
 ```
 Tambahkan `COOKIE_SECURE=false` di `.env.local` jika membuka lewat `http://` (bukan https).
 
-## Firebase
-1. Buat project, aktifkan **Firestore** (mode production) dan **Storage** (perlu paket Blaze; pemakaian lomba ini masih di bawah kuota gratis).
-2. Pasang aturan: `npx firebase-tools deploy --only firestore:rules,storage` (file `firestore.rules`, `storage.rules`).
-3. Project settings → Service accounts → *Generate new private key* → isi JSON-nya ke `FIREBASE_SERVICE_ACCOUNT`.
-4. Project settings → Your apps → Web app → salin `apiKey`, `projectId`, `appId` ke `NEXT_PUBLIC_FIREBASE_*`.
+## Supabase
+1. Buat project di region **Singapore (ap-southeast-1)**, sama dengan region fungsi Vercel (`vercel.json`).
+2. Jalankan `supabase/schema.sql` (SQL Editor, atau `supabase db query --remote=<ref> -f supabase/schema.sql`).
+   Skema membuat tabel (semua RLS), fungsi server, publikasi realtime tabel `live`, dan bucket privat `photos`.
+3. Project settings → API: isi `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (rahasia, hanya server),
+   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (publik, hanya untuk realtime).
+4. Project gratis dijeda otomatis setelah 7 hari tidak dipakai: aktifkan lagi dari dashboard sebelum lomba.
 
 ## Deploy ke Vercel
 Hubungkan repo ini di Vercel lalu isi semua variabel dari `.env.example` di *Project → Settings → Environment Variables*.
 Vercel tidak menjalankan proses latar, jadi sinkron dengan Bagan dipicu oleh browser petugas yang sedang terbuka
-(`POST /api/bagan/sync?tick=1` tiap 15 detik, dikunci di Firestore supaya tidak dobel). Waktu yang disimpan admin
+(`POST /api/bagan/sync?tick=1` dari layar admin tiap 30 detik, dikunci di database supaya tidak dobel). Waktu yang disimpan admin
 langsung dikirim saat tombol simpan ditekan; bila Bagan tidak terjangkau, baris ditandai kuning dan dikirim ulang otomatis.
 
 ## Data
@@ -57,6 +59,6 @@ langsung dikirim saat tombol simpan ditekan; bila Bagan tidak terjangkau, baris 
 | `/api/export.csv` | Ekspor status semua seri |
 
 ## Skrip
-- `npm run seed:bagan` — tarik ulang data dari Bagan (status & foto tetap). `-- --reset` menghapus SEMUA data Firestore dulu.
+- `npm run seed:bagan` — tarik ulang data dari Bagan (status & foto tetap). `-- --reset` menghapus SEMUA data & foto di Supabase dulu.
 - `npm run test:time` — tes aturan format waktu.
 - `npm run typecheck`

@@ -1,5 +1,5 @@
 /**
- * Impor acara, seri, dan peserta ASLI dari Bagan BSR ke Firestore.
+ * Impor acara, seri, dan peserta ASLI dari Bagan BSR ke Supabase.
  *   npm run seed:bagan            (perbarui; status & foto tetap)
  *   npm run seed:bagan -- --reset (hapus SEMUA data lalu impor ulang)
  */
