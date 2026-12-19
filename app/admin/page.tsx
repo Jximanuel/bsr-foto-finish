@@ -6,6 +6,7 @@ import type { EventT, HeatT, Me } from "@/lib/client/types";
 import { Empty, StatusBadge } from "@/components/ui";
 import { isLate } from "@/lib/client/late";
 import { clock, shortDistance } from "@/lib/client/format";
+import { EventPicker } from "@/components/EventPicker";
 import { VIEWING_TTL_MS, type HeatStatus } from "@/lib/constants";
 
 type Tab = "pending" | "no_photo" | "done" | "all";
@@ -88,14 +89,9 @@ export default function AdminQueue() {
           </button>
         )}
         <div className="ml-auto flex gap-2">
-          <select value={eventNo} onChange={(e) => setEventNo(e.target.value)} className="rounded-xl border-0 bg-white px-3 py-2 shadow-sm ring-1 ring-ink-100">
-            <option value="">Semua acara</option>
-            {events?.map((e) => (
-              <option key={e._id} value={e.no}>
-                Acara {e.no} · {shortDistance(e.name)} · {e.round}
-              </option>
-            ))}
-          </select>
+          <div className="w-80">
+            <EventPicker events={events} value={eventNo ? Number(eventNo) : null} onChange={(v) => setEventNo(v === null ? "" : String(v))} allowAll compact />
+          </div>
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}

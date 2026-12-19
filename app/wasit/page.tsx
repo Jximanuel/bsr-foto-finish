@@ -7,7 +7,7 @@ import type { EventT, HeatT, Me } from "@/lib/client/types";
 import { ConnDot, LogoutButton, STATUS_DOT } from "@/components/ui";
 import { UploadQueueBar } from "@/components/UploadQueueBar";
 import { isLate } from "@/lib/client/late";
-import { shortDistance } from "@/lib/client/format";
+import { EventPicker } from "@/components/EventPicker";
 
 export default function WasitHome() {
   const { data: me } = useLive<Me>("/api/auth/me", { refreshInterval: 0 });
@@ -53,22 +53,16 @@ export default function WasitHome() {
       </header>
 
       <div className="px-4 pt-4">
-        <label className="mb-1 block text-sm font-medium text-ink-600">Acara</label>
-        <select
-          className="w-full rounded-xl border-2 border-ink-100 bg-white px-3 py-3 text-lg font-semibold shadow-sm outline-none focus:border-track-500"
-          value={eventNo ?? ""}
-          onChange={(e) => {
-            const v = Number(e.target.value);
+        <div className="mb-1.5 text-sm font-semibold text-ink-600">Acara</div>
+        <EventPicker
+          events={events}
+          value={eventNo}
+          onChange={(v) => {
+            if (v === null) return;
             setEventNo(v);
             localStorage.setItem("bsr_wasit_event", String(v));
           }}
-        >
-          {events?.map((e) => (
-            <option key={e._id} value={e.no}>
-              {`Acara ${e.no} · ${shortDistance(e.name)} · ${e.round}${e.scheduled ? ` · ${e.scheduled}` : ""}  (${e.counts?.no_photo ?? 0} belum foto)`}
-            </option>
-          ))}
-        </select>
+        />
         {ev && (
           <div className="mt-2 flex gap-3 text-sm text-ink-600">
             <span>{ev.counts?.total} seri</span>

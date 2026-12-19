@@ -76,7 +76,7 @@ export default function LoginPage() {
             {[
               ["Sabtu", "19 Des 2026"],
               ["Lokasi", "Stadion Benteng Reborn"],
-              ["Seri", "185 seri · 36 acara"],
+              ["Seri", "175 seri · 30 acara"],
             ].map(([k, v]) => (
               <div key={k} className="rounded-xl bg-white/[0.06] px-3 py-2.5 ring-1 ring-white/10">
                 <dt className="text-[11px] font-semibold uppercase tracking-wider text-ink-300">{k}</dt>

@@ -119,9 +119,13 @@ function toRow(r: BRow, tim: boolean): PlanRow {
   };
 }
 
+/** Nomor lomba yang tidak memakai bukti foto finish di aplikasi ini (tetap ada di Bagan). */
+const SKIP_LOMBA = /^800\s*Meter/i;
+
 export function buildPlan(d: BData): PlanEvent[] {
   const out: PlanEvent[] = [];
   for (const l of d.lomba) {
+    if (SKIP_LOMBA.test(l.nama)) continue;
     const tim = l.unit === "tim";
     const lomba = `${l.nama} ${l.jenjang} ${l.gender}`;
     // Bagan hanya punya jam mulai acara: jam tiap seri diambil dari Lembar Juri (data/jadwal-seri.json), kalau tidak ada diperkirakan
@@ -263,6 +267,20 @@ export async function syncFromBagan(opts: { reset?: boolean; quiet?: boolean } =
         }
       }
     }
+  }
+
+  // Acara/seri yang tidak ada lagi di rencana (mis. 800 m dikecualikan) dihapus, kecuali sudah punya foto
+  const plannedHeats = new Set(flat.map(({ e, h }) => heatKey(e.no, h.heatNo)));
+  const plannedEvents = new Set(plan.map((e) => eventKey(e.no)));
+  const withPhotos = new Set(all("photos").map((p) => p.heatId));
+  for (const h of all("heats")) {
+    if (plannedHeats.has(h._id) || withPhotos.has(h._id)) continue;
+    ops.push({ coll: "heats", id: h._id, del: true });
+    for (const e of entriesByHeat.get(h._id) ?? []) ops.push({ coll: "entries", id: e._id, del: true });
+    changed.add(h._id);
+  }
+  for (const ev of all("events")) {
+    if (!plannedEvents.has(ev._id) && !all("heats").some((h) => h.eventId === ev._id && withPhotos.has(h._id))) ops.push({ coll: "events", id: ev._id, del: true });
   }
 
   await write(ops);
