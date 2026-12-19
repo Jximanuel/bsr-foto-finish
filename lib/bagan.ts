@@ -238,6 +238,8 @@ export async function syncFromBagan(opts: { reset?: boolean; quiet?: boolean } =
           return;
         }
         keep.add(cur._id);
+        // Bagan tidak mengirim nama pelari cadangan (C): pertahankan nama yang sudah diisi (mis. dari start list PDF)
+        base.teamMembers = base.teamMembers.map((m) => (m.name ? m : { ...m, name: cur.teamMembers?.find((x) => x.bib === m.bib)?.name ?? "" }));
         const set: Record<string, unknown> = {};
         for (const k of ["lane", "name", "club", "order", "teamMembers", "rank"] as const) if (!same(cur[k], base[k])) set[k] = base[k];
         // Jangan timpa waktu yang baru diisi di sini dan belum terkirim ke Bagan
